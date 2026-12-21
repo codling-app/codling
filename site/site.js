@@ -3,9 +3,19 @@
   const root = document.documentElement;
   const $ = selector => document.querySelector(selector);
   const cord = $('.cord');
+  // Safari on iOS 26 tints its bars once, when the page loads, and does not
+  // follow a changed theme-color. A new meta element makes it look again.
+  function tint(color) {
+    const old = $('meta[name=theme-color]');
+    if (old.content === color) return;
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = color;
+    old.replaceWith(meta);
+  }
   function appearance(theme) {
     root.dataset.theme = theme;
-    $('meta[name=theme-color]').content = theme === 'dark' ? '#041934' : '#dfebff';
+    tint(theme === 'dark' ? '#041934' : '#dfebff');
     cord.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
   }
   function toggle() {
