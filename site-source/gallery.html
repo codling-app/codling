@@ -1,0 +1,88 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<section class="cg" id="inside" aria-labelledby="inside-title">
+  <div class="wrap cg-columns">
+    <h2 id="inside-title">Inside Codling</h2>
+
+    <div class="cg-tabs" role="tablist" aria-label="App screenshots">
+      <button type="button" id="cg-featured" role="tab" aria-selected="false" tabindex="-1" aria-controls="cg-featured-panel" data-shot="featured">Featured</button>
+      <button type="button" id="cg-queue" role="tab" aria-selected="true" aria-controls="cg-queue-panel" data-shot="queue">Queue</button>
+      <button type="button" id="cg-system" role="tab" aria-selected="false" tabindex="-1" aria-controls="cg-system-panel" data-shot="system">System</button>
+      <button type="button" id="cg-device" role="tab" aria-selected="false" tabindex="-1" aria-controls="cg-device-panel" data-shot="device-info">Device Info</button>
+    </div>
+
+    <div class="cg-stage">
+      <div class="cg-phone cg-rear" aria-hidden="true">
+        <span class="cg-side"></span>
+        <span class="cg-display">
+          <img src="assets/images/featured.webp" alt="" width="600" height="1300" loading="lazy" draggable="false">
+          <img src="assets/images/featured-dark.webp" alt="" width="600" height="1300" loading="lazy" draggable="false">
+        </span>
+      </div>
+      <button type="button" class="cg-phone cg-front" aria-haspopup="dialog" aria-controls="cg-lightbox" aria-label="Enlarge the Queue screenshot">
+        <span class="cg-side"></span>
+        <span class="cg-display">
+          <img src="assets/images/queue.webp" alt="" width="600" height="1300" loading="lazy" draggable="false">
+          <img src="assets/images/queue-dark.webp" alt="" width="600" height="1300" loading="lazy" draggable="false">
+        </span>
+      </button>
+    </div>
+
+    <div class="cg-panels" aria-live="polite" aria-atomic="true">
+      <div id="cg-featured-panel" role="tabpanel" aria-labelledby="cg-featured" hidden>
+        <h3>Explore your <span>sources.</span></h3>
+        <p>Browse featured tweaks and themes, then see which packages your sources just added or updated.</p>
+      </div>
+      <div id="cg-queue-panel" role="tabpanel" aria-labelledby="cg-queue" tabindex="0">
+        <h3>Review your <span>last change.</span></h3>
+        <p>See what changed, check which packages will be restored, then decide whether to undo.</p>
+      </div>
+      <div id="cg-system-panel" role="tabpanel" aria-labelledby="cg-system" hidden>
+        <h3>Check your <span>system.</span></h3>
+        <p>See which tweaks Burrow has switched off and check whether the root helper is running.</p>
+      </div>
+      <div id="cg-device-panel" role="tabpanel" aria-labelledby="cg-device" hidden>
+        <h3>Know your <span>device.</span></h3>
+        <p>Find your model, iOS version and jailbreak details. Your UDID stays hidden until you tap it.</p>
+      </div>
+    </div>
+
+    <div class="cg-browse" role="group" aria-label="Screenshot navigation">
+      <button type="button" class="cg-round" data-step="-1" aria-label="Previous screenshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <div class="cg-dots">
+        <button type="button" aria-label="Show Featured"></button>
+        <button type="button" aria-label="Show Queue" aria-current="true"></button>
+        <button type="button" aria-label="Show System"></button>
+        <button type="button" aria-label="Show Device Info"></button>
+      </div>
+      <button type="button" class="cg-round" data-step="1" aria-label="Next screenshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+    <noscript>
+      <p>View screenshots of
+        <a href="assets/images/featured.webp">Featured</a>,
+        <a href="assets/images/queue.webp">Queue</a>,
+        <a href="assets/images/system.webp">System</a> and
+        <a href="assets/images/device-info.webp">Device Info</a>.
+      </p>
+    </noscript>
+  </div>
+
+  <dialog id="cg-lightbox" aria-labelledby="cg-modal-title" aria-describedby="cg-source">
+    <div class="cg-modal-inner">
+      <div class="cg-modal-head">
+        <strong id="cg-modal-title" aria-live="polite">Queue</strong>
+        <button type="button" class="cg-round" data-close-gallery aria-label="Close screenshot" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="cg-zoom">
+        <button type="button" class="cg-round" data-step="-1" aria-label="Previous screenshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+        <div class="cg-full">
+          <img src="assets/images/queue.webp" alt="Queue showing the last change and the option to undo it." width="600" height="1300" loading="lazy" draggable="false">
+          <img src="assets/images/queue-dark.webp" alt="Queue showing the last change and the option to undo it." width="600" height="1300" loading="lazy" draggable="false">
+        </div>
+        <button type="button" class="cg-round" data-step="1" aria-label="Next screenshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      </div>
+      <p id="cg-source">Codling 0.1.0~dev.116 on iPhone 14 Pro Max</p>
+    </div>
+  </dialog>
+</section>
