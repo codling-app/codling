@@ -67,6 +67,20 @@ jobs:
       - name: Test the helper's cleaning of apt's lists
         run: sh scripts/test-apt-lists.sh
 
+  website:
+    name: Website
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check that the pages match their sources
+        run: |
+          node site-source/build.mjs
+          git diff --exit-code -- site
+
+      - name: Check local links, anchors and screenshots
+        run: python3 -I site-source/check.py
+
   core:
     name: Core tests
     runs-on: ubuntu-latest

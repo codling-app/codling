@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: Apache-2.0
+(() => {
+  const root = document.documentElement;
+  const $ = selector => document.querySelector(selector);
+  const cord = $('.cord');
+  function appearance(theme) {
+    root.dataset.theme = theme;
+    $('meta[name=theme-color]').content = theme === 'dark' ? '#041934' : '#dfebff';
+    cord.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+  }
+  function toggle() {
+    appearance(root.dataset.theme === 'dark' ? 'light' : 'dark');
+    try { localStorage.setItem('codling.appearance',root.dataset.theme); } catch {}
+  }
+  appearance(root.dataset.theme);
+  let start = null, pulled = false;
+  cord.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    start = e.clientY;
+    pulled = false;
+    cord.classList.add('drag');
+    if (cord.setPointerCapture) cord.setPointerCapture(e.pointerId);
+  });
+  cord.addEventListener('pointermove', e => {
+    if (start === null || !e.isPrimary) return;
+    const y = Math.max(0,e.clientY - start);
+    cord.style.setProperty('--pull',Math.min(62,y*.65)+'px');
+    if (y > 12) pulled = true;
+  });
+  function release(e) {
+    if (start === null || !e.isPrimary) return;
+    start = null;
+    cord.classList.remove('drag');
+    cord.style.removeProperty('--pull');
+    if (pulled && e.type === 'pointerup') toggle();
+  }
+  cord.addEventListener('pointercancel',release);
+  cord.addEventListener('pointerup',release);
+  cord.addEventListener('click',e => {
+    if (pulled && e.detail !== 0) { pulled = false; return; }
+    cord.classList.add('tug');
+    toggle();
+  });
+  cord.addEventListener('animationend',() => cord.classList.remove('tug'));
+  window.addEventListener('pageshow',() => {
+    try {
+      const saved = localStorage.getItem('codling.appearance');
+      if (['dark','light'].includes(saved)) appearance(saved);
+    } catch {}
+  });
+  const menu = $('.menu-trigger');
+  const isOpen = () => menu.getAttribute('aria-expanded') === 'true';
+  const close = () => menu.setAttribute('aria-expanded','false');
+  menu.addEventListener('click',() => menu.setAttribute('aria-expanded',String(!isOpen())));
+  document.addEventListener('click',e => { if (!menu.contains(e.target)) close(); });
+  document.addEventListener('focusin',e => { if (!e.target.closest('.nav-glass')) close(); });
+  document.addEventListener('keydown',e => {
+    if (e.key === 'Escape' && isOpen()) { close(); menu.focus(); }
+  });
+  window.addEventListener('resize',() => { if (innerWidth>760) close(); });
+  if (!$('#devices')) return;
+  function segment(key,apply) {
+    const items = Array.from(document.querySelectorAll('[data-'+key+']'));
+    function update(active) {
+      for (const item of items) item.setAttribute('aria-pressed',String(item === active));
+      apply(active.dataset[key]);
+    }
+    items.forEach(item=>item.addEventListener('click',()=>update(item)));
+    update(items[0]);
+  }
+  segment('build',id => {
+    for (const p of document.querySelectorAll('.build-notes p')) p.hidden = p.id !== id;
+  });
+  const command = $('#command'), feedback = $('#feedback');
+  const template = command.textContent;
+  segment('repo',key => {
+    feedback.textContent = '';
+    command.textContent = key === 'earlier' ? template.replace('codling-app/codling','Nexus-jb/codling') : template;
+  });
+  let timer;
+  $('#copy-code').addEventListener('click',async () => {
+    clearTimeout(timer);
+    const value = command.textContent;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(value);
+      copied = true;
+    } catch {
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      const range = document.createRange();
+      range.selectNodeContents(command);
+      selection.addRange(range);
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    if (value === command.textContent) feedback.textContent = copied ? 'Command copied' : 'Command selected. Use Copy on your device.';
+    timer = setTimeout(()=>feedback.textContent = '',4000);
+  });
+})();

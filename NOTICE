@@ -5,3 +5,7 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 The names "Codling" and "Burrow" and their logos are not licensed under the
 Apache License and may not be used to endorse or promote derived products
 without permission.
+
+The website in site/ includes the Inter typeface, copyright 2020 The Inter
+Project Authors (site/assets/type/inter.woff2), licensed under the SIL Open
+Font License, Version 1.1 (see site/assets/type/inter-license.txt).
