@@ -4,15 +4,31 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// The picture the user chose for the account circle. Payment providers
-/// send only a name and an email address, so the picture comes from the
-/// user's own photos. It is kept in Codling's Application Support folder
-/// and never leaves the device.
+/// The picture of the account circle. Payment providers send only a name
+/// and an email address, so it comes from the device: the photo the user
+/// chose, or else the Apple Account picture that Settings keeps a copy of.
+/// The chosen photo is kept in Codling's Application Support folder; neither
+/// ever leaves the device.
 @MainActor
 final class ProfilePicture: ObservableObject {
     static let shared = ProfilePicture()
 
+    /// What the circle shows.
     @Published private(set) var image: UIImage?
+    @Published private(set) var chosen: UIImage?
+    @Published private(set) var accountPicture: UIImage?
+    /// Whether Codling has looked for the Apple Account picture yet.
+    @Published private(set) var searched = false
+    @Published var usesAccountPicture: Bool {
+        didSet {
+            UserDefaults.standard.set(usesAccountPicture, forKey: Self.accountPictureKey)
+            update()
+        }
+    }
+
+    private static let accountPictureKey = "UseAppleAccountPicture"
+    private var accountPictureBytes: Data?
+    private var activation: NSObjectProtocol?
 
     private static var url: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
@@ -20,7 +36,15 @@ final class ProfilePicture: ObservableObject {
     }
 
     private init() {
-        image = Self.url.flatMap { try? Data(contentsOf: $0) }.flatMap { UIImage(data: $0) }
+        usesAccountPicture = UserDefaults.standard.object(forKey: Self.accountPictureKey) as? Bool ?? true
+        chosen = Self.url.flatMap { try? Data(contentsOf: $0) }.flatMap { UIImage(data: $0) }
+        update()
+        refreshAccountPicture()
+        // The user may change the picture in Settings while Codling waits.
+        activation = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification,
+                                                            object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.refreshAccountPicture() }
+        }
     }
 
     /// Keeps the middle square of a photo. False if it could not be saved.
@@ -34,15 +58,68 @@ final class ProfilePicture: ObservableObject {
         } catch {
             return false
         }
-        image = square
+        chosen = square
+        update()
         return true
     }
 
+    /// Removes the chosen photo, so the Apple Account picture shows again.
     func remove() {
         if let url = Self.url {
             try? FileManager.default.removeItem(at: url)
         }
-        image = nil
+        chosen = nil
+        update()
+    }
+
+    func refreshAccountPicture() {
+        let scale = Int(UIScreen.main.scale.rounded())
+        Task.detached(priority: .utility) {
+            let data = Self.accountPictureData(scale: scale)
+            await MainActor.run {
+                if data != self.accountPictureBytes {
+                    self.accountPictureBytes = data
+                    self.accountPicture = data.flatMap { UIImage(data: $0) }
+                }
+                self.searched = true
+                self.update()
+            }
+        }
+    }
+
+    private func update() {
+        let shown = chosen ?? (usesAccountPicture ? accountPicture : nil)
+        if shown !== image {
+            image = shown
+        }
+    }
+
+    /// Settings' copy of the Apple Account picture: in `/var/mobile`'s
+    /// caches, or else in Settings' data container. Codling runs outside
+    /// the sandbox, so it reads both directly.
+    nonisolated private static func accountPictureData(scale: Int) -> Data? {
+        func picture(home: String) -> Data? {
+            for path in AppleAccountPicture.paths(home: home, scale: scale) {
+                if let data = FileManager.default.contents(atPath: path), UIImage(data: data) != nil {
+                    return data
+                }
+            }
+            return nil
+        }
+        return picture(home: "/var/mobile") ?? settingsContainer().flatMap(picture(home:))
+    }
+
+    nonisolated private static func settingsContainer() -> String? {
+        let root = AppleAccountPicture.dataContainers
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: root) else { return nil }
+        for name in names {
+            let folder = "\(root)/\(name)"
+            if let metadata = FileManager.default.contents(atPath: "\(folder)/\(AppleAccountPicture.containerMetadata)"),
+               AppleAccountPicture.isSettings(metadata: metadata) {
+                return folder
+            }
+        }
+        return nil
     }
 
     /// Drawing the photo turns it upright, whatever orientation the camera
@@ -130,6 +207,21 @@ struct ProfilePictureCard: View {
         self.report = report
     }
 
+    private var note: String {
+        if picture.chosen != nil {
+            return "A photo you chose, shown at the top of Featured. It stays on this device."
+        }
+        guard picture.usesAccountPicture else {
+            return "Choose a photo to show at the top of Featured. It stays on this device."
+        }
+        if picture.accountPicture != nil {
+            return "Your Apple Account picture, from the copy Settings keeps on this device."
+        }
+        return picture.searched
+            ? "No copy of your Apple Account picture was found. Open your name in Settings once, or choose a photo."
+            : "Looking for your Apple Account picture."
+    }
+
     var body: some View {
         Card(padding: 14) {
             VStack(alignment: .leading, spacing: 12) {
@@ -138,17 +230,20 @@ struct ProfilePictureCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Your Picture")
                             .font(.headline)
-                        ToolNote(text: "Shown in the circle at the top of Featured. It stays on this device.")
+                        ToolNote(text: note)
                     }
                     Spacer(minLength: 0)
                 }
+                Toggle("Apple Account Picture", isOn: $picture.usesAccountPicture)
+                    .font(.subheadline.weight(.semibold))
+                    .tint(Palette.green)
                 HStack(spacing: 8) {
-                    Button(picture.image == nil ? "Choose Photo" : "Change Photo") {
+                    Button(picture.chosen == nil ? "Choose Photo" : "Change Photo") {
                         picking = true
                     }
                     .buttonStyle(TintedButtonStyle())
-                    if picture.image != nil {
-                        Button("Remove") {
+                    if picture.chosen != nil {
+                        Button("Remove Photo") {
                             picture.remove()
                         }
                         .buttonStyle(TintedButtonStyle(color: .red))
@@ -156,6 +251,7 @@ struct ProfilePictureCard: View {
                 }
             }
         }
+        .onAppear { picture.refreshAccountPicture() }
         .sheet(isPresented: $picking) {
             PhotoPicker { outcome in
                 picking = false
