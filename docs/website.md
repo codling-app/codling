@@ -69,6 +69,11 @@ The gallery shows four screens of the app, each in light and dark, as
 screenshots of Codling, taken on a device, and the caption under the gallery
 names the version and device they come from.
 
+The developer card under Get Codling shows `kik-kamal.webp`, the picture
+the developer uses on X, which he gave for the site. It is a 480 × 480
+crop with the photo's metadata removed, and it is kept in the site like
+everything else, so visitors never load anything from X.
+
 ## Before the public release
 
 The site is not announced yet. Until then:

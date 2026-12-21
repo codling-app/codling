@@ -217,6 +217,14 @@ ${read('gallery.html')}
    <a class="cta glass" href="${burrow}">${icon('github')} Follow Burrow</a>
    <a class="cta glass" href="${x}">${icon('x')} Follow on X</a></div></div>
  </div>
+</section>
+<section id="developer" class="wrap" aria-labelledby="developer-title">
+ <div class="glass developer-card">
+  <img src="${images}kik-kamal.webp" alt="Kik Kamal" width="480" height="480" loading="lazy">
+  <h2 id="developer-title">Kik Kamal</h2>
+  <p>Developer · Ultra Team</p>
+  <a class="cta glass blue" href="${developer}">${icon('x')} Follow @kik_kamal</a>
+ </div>
 </section>`;
 write('index.html',page('Codling · Install with a way back.','Open-source package management for jailbroken iPhones and iPads, with a way to undo the last change.',homeContent,true));
 
