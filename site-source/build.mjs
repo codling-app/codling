@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {guides} from './guides.mjs';
 const read = name => readFileSync(new URL(name, import.meta.url),'utf8');
 const write = (file,html) => writeFileSync(new URL('../site/'+file,import.meta.url),html+'\n');
-const project='https://github.com/codling-app/codling', burrow='https://github.com/codling-app/burrow';
+const project='https://github.com/codling-app/codling', burrow='https://github.com/codling-app/burrow', x='https://x.com/CodlingApp', developer='https://x.com/kik_kamal';
 const images='assets/images/';
 const glyphs={
  github:'<path stroke="none" fill="currentColor" d="M12 .7a11.56 11.56 0 0 0-3.66 22.52c.58.11.79-.25.79-.56l-.01-2.16c-3.22.7-3.9-1.36-3.9-1.36-.53-1.34-1.29-1.7-1.29-1.7-1.06-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.73 1.27 3.4.98.1-.75.41-1.26.74-1.55-2.56-.29-5.26-1.28-5.26-5.71 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.47.12-3.06 0 0 .98-.32 3.2 1.19a11.1 11.1 0 0 1 5.8 0c2.22-1.51 3.2-1.19 3.2-1.19.64 1.59.24 2.77.12 3.06.74.81 1.19 1.84 1.19 3.1 0 4.44-2.71 5.41-5.29 5.7.42.36.79 1.06.79 2.14v3.17c0 .31.21.68.8.56A11.56 11.56 0 0 0 12 .7Z"/>',
@@ -28,7 +28,8 @@ const glyphs={
  stack:'<path d="m2 7 10-5 10 5-10 5Zm0 5 10 5 10-5M2 17l10 5 10-5"/>',
  copy:'<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v8a2 2 0 0 0 2 2"/>',
  back:'<path d="m15 6-6 6 6 6"/>',
- undo:'<path d="m9 3-6 6 6 6M3 9h11a6 6 0 1 1 0 12h-3"/>'
+ undo:'<path d="m9 3-6 6 6 6M3 9h11a6 6 0 1 1 0 12h-3"/>',
+ x:'<path stroke="none" fill="currentColor" d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.65l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23Zm-1.16 17.52h1.83L7.08 4.13H5.12Z"/>'
 };
 const icon = key => `<svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[key]}</svg>`;
 const home = (here=false)=>here?'':'index.html';
@@ -62,9 +63,9 @@ function footer(here) {
  const url=home(here);
  return `<footer class="wrap">
  <div class="footnav">${brand(url+'#main')}<nav aria-label="Footer">
- <a href="${url}#inside">Screenshots</a><a href="${url}#devices">Devices</a><a href="${url}#docs">Guides</a><a href="reporting.html">Security</a><a href="${project}/blob/main/LICENSE">License</a><a href="#main">Back to top</a>
+ <a href="${url}#inside">Screenshots</a><a href="${url}#devices">Devices</a><a href="${url}#docs">Guides</a><a href="reporting.html">Security</a><a href="${project}/blob/main/LICENSE">License</a><a href="${x}">X</a><a href="#main">Back to top</a>
  </nav></div>
- <p>Made by <strong>Ultra Team</strong>. Codling uses the <a href="${project}/blob/main/LICENSE">Apache 2.0 license</a>. Codling and Burrow names and logos are excluded.</p>
+ <p>Made by <strong>Ultra Team</strong>, developed by <a href="${developer}">@kik_kamal</a>. Codling uses the <a href="${project}/blob/main/LICENSE">Apache 2.0 license</a>. Codling and Burrow names and logos are excluded.</p>
  <p>Independent of SaurikIT, Cydia, Sileo and Zebra. For security concerns, read the <a href="${project}/blob/main/SECURITY.md">reporting policy</a>.</p>
  <p>No cookies or trackers. Your theme preference stays in this browser.</p>
 </footer>`
@@ -213,7 +214,8 @@ ${read('gallery.html')}
   <div><h2 class="headline">Get <em>Codling.</em></h2>
   <p>The app is still in testing. It isn’t ready for everyday use. Follow development and release candidates on GitHub until version 1.0.</p>
   <div class="actions"><a class="cta glass blue" href="${project}">${icon('github')} Follow Codling</a>
-   <a class="cta glass" href="${burrow}">${icon('github')} Follow Burrow</a></div></div>
+   <a class="cta glass" href="${burrow}">${icon('github')} Follow Burrow</a>
+   <a class="cta glass" href="${x}">${icon('x')} Follow on X</a></div></div>
  </div>
 </section>`;
 write('index.html',page('Codling · Install with a way back.','Open-source package management for jailbroken iPhones and iPads, with a way to undo the last change.',homeContent,true));

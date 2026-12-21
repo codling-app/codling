@@ -31,6 +31,8 @@ DESTINATIONS = {
     "https://github.com/codling-app/codling/blob/main/docs/security-review-0.1.md",
     "https://github.com/codling-app/codling/blob/main/docs/speed-0.1.md",
     "https://nexusjb.com",
+    "https://x.com/CodlingApp",
+    "https://x.com/kik_kamal",
 }
 SCREENS = [
     SITE / "assets" / "images" / (name + suffix + ".webp")
