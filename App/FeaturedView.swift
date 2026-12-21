@@ -72,9 +72,12 @@ struct PackageCategory: Identifiable {
 
     var id: String { name }
 
+    /// XenHTML is the usual home of Home Screen and Lock Screen widgets, so
+    /// sources often name the section after it instead of "Widgets".
     static let all = [
-        PackageCategory(name: "Tweaks", words: ["tweak"]),
         PackageCategory(name: "Themes", words: ["theme"]),
+        PackageCategory(name: "Widgets", words: ["widget", "xenhtml"]),
+        PackageCategory(name: "Tweaks", words: ["tweak"]),
         PackageCategory(name: "Development", words: ["devel"]),
     ]
 }
@@ -161,11 +164,12 @@ struct FeaturedView: View {
         .navigationViewStyle(.stack)
     }
 
-    /// Three tiles side by side, or a list at the accessibility text sizes,
-    /// where the names would not fit a third of the width.
+    /// Four tiles side by side, or a list from the second-largest standard
+    /// text size up, where "Development" would not fit a quarter of a
+    /// 375-point screen.
     @ViewBuilder
     private var categoriesCard: some View {
-        if typeSize.isAccessibilitySize {
+        if typeSize >= .xxLarge {
             CardRows(items: PackageCategory.all, dividerInset: 66) { category in
                 NavigationLink(destination: CategoryPackagesView(category: category)) {
                     HStack(spacing: 14) {
@@ -193,7 +197,7 @@ struct FeaturedView: View {
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundColor(.primary)
                                     .lineLimit(1)
-                                    .minimumScaleFactor(0.8)
+                                    .minimumScaleFactor(0.7)
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 4)
