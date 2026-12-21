@@ -432,7 +432,7 @@ private struct WelcomeCard: View {
 /// Codling's own pages elsewhere: its website and its account on X side by
 /// side, and below them support, which writes an email.
 private struct CommunityLinksCard: View {
-    static let website = URL(string: "https://nexus-jb.github.io/codling/")!
+    static let website = URL(string: "https://codling.app/")!
     static let account = URL(string: "https://x.com/CodlingApp")!
     static let support = URL(string: "mailto:codlingapp@gmail.com")!
 
