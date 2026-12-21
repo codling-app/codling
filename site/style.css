@@ -169,6 +169,12 @@ code{overflow-wrap:anywhere;letter-spacing:0;font-family:ui-monospace,"SFMono-Re
 .get-panel img{width:24%;height:auto;border-radius:23%;box-shadow:var(--edge)}
 .get-panel>div{max-width:33em}
 .get-panel .cta{font-size:clamp(15px,1.45vw,22px);min-height:3.1em}
+#developer{display:flex;justify-content:center;padding:0 4% clamp(32px,5vw,78px)}
+.developer-card{display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(28px,3.2vw,48px) clamp(34px,4.6vw,72px)}
+.developer-card img{width:clamp(108px,9.4vw,144px);height:auto;aspect-ratio:1;border-radius:50%;object-fit:cover;border:3px solid var(--rim);box-shadow:0 0 0 7px var(--thin),var(--edge)}
+.developer-card h2{margin-top:.8em;color:var(--ink);font-size:clamp(25px,2.2vw,34px);font-weight:800;letter-spacing:-.035em;line-height:1.1}
+.developer-card p{margin:.35em 0 1.2em;color:var(--text);font-size:clamp(15px,1.2vw,19px)}
+.developer-card .cta{font-size:clamp(15px,1.3vw,20px);min-height:3em;padding-inline:1.4em}
 footer{padding:3em 4% 4.5em}
 .footnav,.footnav nav{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;font-size:.96em;font-weight:600}
 .footnav{padding-bottom:1em;border-bottom:1px solid var(--thin);margin-bottom:1.1em}
