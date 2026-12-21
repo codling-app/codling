@@ -32,7 +32,7 @@
           <li class="optional"><a href="#features">Features</a></li>
           <li class="optional"><a href="#devices">Devices</a></li>
           <li class="optional"><a href="#docs">Docs</a></li>
-          <li><a href="https://github.com/Nexus-jb/codling">GitHub</a></li>
+          <li><a href="https://github.com/codling-app/codling">GitHub</a></li>
         </ul>
       </nav>
     </div>
@@ -44,10 +44,10 @@
         <div class="hero-text">
           <h1 id="hero-title">Install with a way back.</h1>
           <p class="lead">Codling is an open-source package manager for jailbroken iPhones and iPads. It records your packages before every change, so you can undo the last one.</p>
-          <p class="status">Codling is in early development and isn’t ready for everyday use yet. Version 1.0 will follow a closed and a public beta.</p>
+          <p class="status">Codling is in testing and isn’t ready for everyday use yet.</p>
           <p class="actions">
             <a class="button" href="#get">Get Codling</a>
-            <a class="button quiet" href="https://github.com/Nexus-jb/codling">Source code on GitHub</a>
+            <a class="button quiet" href="https://github.com/codling-app/codling">Source code on GitHub</a>
           </p>
         </div>
         <div class="hero-art">
@@ -113,7 +113,7 @@
           <article class="glass">
             <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
             <h3>Safe Mode, with Burrow</h3>
-            <p>Codling works with <a href="https://github.com/Nexus-jb/burrow">Burrow</a>, our open-source tweak injection platform. Once you switch from ElleKit to Burrow’s tweak loader, Safe Mode turns a tweak that crashes an app off in that app only, and Codling shows you which one it was. You can also turn any tweak off in a single app yourself. Burrow runs on rootless jailbreaks for now; <a href="https://github.com/Nexus-jb/burrow/blob/main/docs/migrating-from-ellekit.md">moving from ElleKit</a> explains the switch and how to go back.</p>
+            <p>Codling works with <a href="https://github.com/codling-app/burrow">Burrow</a>, our open-source tweak injection platform. Once you switch from ElleKit to Burrow’s tweak loader, Safe Mode turns off the tweak that keeps crashing an app, in that app only, and Codling shows you which one it was. You can also turn any tweak off in a single app yourself. Burrow runs on rootless and RootHide jailbreaks; <a href="https://github.com/codling-app/burrow/blob/main/docs/migrating-from-ellekit.md">moving from ElleKit</a> explains the switch and how to go back. Safe Mode is experimental, and <a href="https://github.com/codling-app/burrow/blob/main/docs/accuracy.md">how accurate it is</a> gives every result, the misses included.</p>
           </article>
           <article class="glass">
             <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="m9.5 12 1.8 1.8 3.2-3.6"/></svg>
@@ -135,7 +135,7 @@
         <ul class="facts">
           <li>
             <h3>Piracy warnings</h3>
-            <p>Sources that published articles describe as handing out paid tweaks without their developers’ permission are marked, with <a href="https://github.com/Nexus-jb/codling/blob/main/docs/piracy-sources.md">links to the evidence</a>. Codling never blocks or hides them, and it checks the list on your device.</p>
+            <p>Sources that published articles describe as handing out paid tweaks without their developers’ permission are marked, with <a href="https://github.com/codling-app/codling/blob/main/docs/piracy-sources.md">links to the evidence</a>. Codling never blocks or hides them, and it checks the list on your device.</p>
           </li>
           <li>
             <h3>Errors in plain words</h3>
@@ -166,7 +166,7 @@
         <h2 id="ios-title">Made for iOS</h2>
         <div class="prose">
           <p>Codling is written from scratch in Swift and SwiftUI, on top of apt and dpkg. It follows Light and Dark Mode, grows with the largest text sizes, works with VoiceOver and respects Reduce Motion.</p>
-          <p>It opens at once on the packages it already knows, and refreshes your sources behind it. On the same iPhone, mobile network and 14 sources, Codling refreshed them in 2.2 seconds on average, where Sileo took 4.0 (<a href="https://github.com/Nexus-jb/codling/blob/main/docs/speed-0.1.md">how we measured</a>).</p>
+          <p>It opens at once on the packages it already knows, and refreshes your sources behind it. On the same iPhone, mobile network and 14 sources, Codling refreshed them in 2.2 seconds on average, where Sileo took 4.0 (<a href="https://github.com/codling-app/codling/blob/main/docs/speed-0.1.md">how we measured</a>).</p>
         </div>
       </div>
     </section>
@@ -186,7 +186,7 @@
               </tbody>
             </table>
           </div>
-          <p class="note">Rootful jailbreaks aren’t planned for 1.0. So far Codling has been tested on an iPhone 14 Pro Max with iOS 16.3.1 and Dopamine (rootless). RootHide and other iOS versions are covered by automated tests, and are next to be tried on devices in the closed beta.</p>
+          <p class="note">Rootful jailbreaks aren’t planned for 1.0. Codling and Burrow are tested on an iPhone 14 Pro Max with iOS 16.3.1, an iPad (8th generation) with iPadOS 17.5.1 and an iPhone 11 Pro Max with iOS 26.0, all with Dopamine (rootless), and on an iPhone XS Max with iOS 18.1.1 and Dopamine (RootHide).</p>
         </div>
       </div>
     </section>
@@ -197,15 +197,15 @@
         <ul class="facts">
           <li>
             <h3>Security review</h3>
-            <p>What we checked in Codling’s root helper, links, payments and signature checks, what we found, and how each finding was fixed: <a href="https://github.com/Nexus-jb/codling/blob/main/docs/security-review-0.1.md">the review</a>.</p>
+            <p>What we checked in Codling’s root helper, links, payments and signature checks, what we found, and how each finding was fixed: <a href="https://github.com/codling-app/codling/blob/main/docs/security-review-0.1.md">the review</a>.</p>
           </li>
           <li>
             <h3>For repository owners</h3>
-            <p>What Codling reads from your repository, how it checks it, and what to publish so your packages show and sell well: <a href="https://github.com/Nexus-jb/codling/blob/main/docs/repository-owners.md">the guide</a>.</p>
+            <p>What Codling reads from your repository, how it checks it, and what to publish so your packages show and sell well: <a href="https://github.com/codling-app/codling/blob/main/docs/repository-owners.md">the guide</a>.</p>
           </li>
           <li>
             <h3>For tweak developers</h3>
-            <p>Your tweaks run on Burrow unchanged. Burrow’s own functions report why a hook failed and install batches of hooks all at once or not at all: <a href="https://github.com/Nexus-jb/burrow/blob/main/docs/api.md">Burrow for developers</a>.</p>
+            <p>Your tweaks run on Burrow unchanged. Burrow’s own functions report why a hook failed and install batches of hooks all at once or not at all: <a href="https://github.com/codling-app/burrow/blob/main/docs/api.md">Burrow for developers</a>.</p>
           </li>
         </ul>
       </div>
@@ -216,8 +216,10 @@
         <h2 id="open-title">Neutral and open</h2>
         <div class="prose">
           <p>Codling comes with the <a href="https://nexusjb.com">Nexus</a> repository as a default source, and you can remove it. Every source is treated the same way: no ads, no tracking and no paid placement.</p>
+          <p>Codling and Burrow are funded by Ultra Team. No donations, no ads, no tracking.</p>
           <p>Codling is open source under the Apache License 2.0. Release packages are built on GitHub Actions and carry build provenance attestations, so you can check that a package was built from the public source:</p>
-          <pre><code>gh attestation verify com.nexusjb.codling_&lt;version&gt;_iphoneos-arm64.deb --repo Nexus-jb/codling</code></pre>
+          <pre><code>gh attestation verify com.nexusjb.codling_&lt;version&gt;_iphoneos-arm64.deb --repo codling-app/codling</code></pre>
+          <p>Packages built before December 21, 2026, up to 0.1.0~rc.8, came from the repository’s earlier home, so check them with <code>--repo Nexus-jb/codling</code>.</p>
         </div>
       </div>
     </section>
@@ -228,11 +230,10 @@
           <img src="images/apple-touch-icon.png" width="90" height="90" alt="">
           <div>
             <h2 id="get-title">Get Codling</h2>
-            <p>Codling isn’t available to install yet. It will come with the public beta; until then, you can follow its development on GitHub.</p>
-            <p>The closed beta is looking for testers with rootless and RootHide jailbreaks. To apply, join the Codling Beta server on Discord and post your device, iOS version and jailbreak in #apply.</p>
+            <p>Codling isn’t released yet. Until 1.0, you can follow its development, and its release candidates, on GitHub.</p>
             <p class="actions">
-              <a class="button" href="https://discord.gg/Q6cNndxacQ">Apply on Discord</a>
-              <a class="button quiet" href="https://github.com/Nexus-jb/codling">Follow Codling on GitHub</a>
+              <a class="button" href="https://github.com/codling-app/codling">Follow Codling on GitHub</a>
+              <a class="button quiet" href="https://github.com/codling-app/burrow">Follow Burrow on GitHub</a>
             </p>
           </div>
         </div>
@@ -243,8 +244,8 @@
   <footer class="bottom">
     <div class="wrap">
       <p>Codling is made by Ultra Team.</p>
-      <p>Codling is licensed under the <a href="https://github.com/Nexus-jb/codling/blob/main/LICENSE">Apache License 2.0</a>. The names “Codling” and “Burrow” and their logos are not covered by the license.</p>
-      <p>Codling is an independent project. It is not affiliated with or endorsed by SaurikIT, Cydia, Sileo or Zebra. To report a security problem, follow <a href="https://github.com/Nexus-jb/codling/blob/main/SECURITY.md">the security policy</a>.</p>
+      <p>Codling is licensed under the <a href="https://github.com/codling-app/codling/blob/main/LICENSE">Apache License 2.0</a>. The names “Codling” and “Burrow” and their logos are not covered by the license.</p>
+      <p>Codling is an independent project. It is not affiliated with or endorsed by SaurikIT, Cydia, Sileo or Zebra. To report a security problem, follow <a href="https://github.com/codling-app/codling/blob/main/SECURITY.md">the security policy</a>.</p>
       <p>This site uses no cookies, scripts or trackers.</p>
     </div>
   </footer>
