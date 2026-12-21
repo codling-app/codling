@@ -11,9 +11,10 @@ The site is at <https://codling.app>. The domain's DNS has four `A` records
 for `codling.app` pointing at GitHub Pages (185.199.108.153,
 185.199.109.153, 185.199.110.153 and 185.199.111.153) and a `CNAME` record
 for `www` pointing at `codling-app.github.io`, none of them proxied, so
-GitHub can issue the HTTPS certificate. A `TXT` record named `_github-pages-
-challenge-codling-app` verifies the domain for the codling-app organization;
-it has to stay, or the domain stops being verified.
+GitHub can issue the HTTPS certificate. A `TXT` record named
+`_github-pages-challenge-codling-app` verifies the domain for the
+codling-app organization; it has to stay, or the domain stops being
+verified.
 
 The custom domain is set under Settings, Pages, with HTTPS enforced. The
 site is published by a workflow, so it needs no `CNAME` file.
