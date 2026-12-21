@@ -651,15 +651,27 @@ struct PurchaseRequest: Equatable {
 
 // MARK: Screens
 
-/// A person's circle: their initials on glass, or a person when no one is
-/// signed in.
+/// A person's circle: the picture they chose, or else their initials on
+/// glass, or a person when no one is signed in.
 struct AccountCircle: View {
     let user: PaymentProvider.User?
-    var size: CGFloat = 46
+    let size: CGFloat
+    @ObservedObject private var picture = ProfilePicture.shared
+
+    init(user: PaymentProvider.User?, size: CGFloat = 46) {
+        self.user = user
+        self.size = size
+    }
 
     var body: some View {
         ZStack {
-            if let initials = user.flatMap({ PaymentProvider.initials(name: $0.name, email: $0.email) }) {
+            if let image = picture.image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+            } else if let initials = user.flatMap({ PaymentProvider.initials(name: $0.name, email: $0.email) }) {
                 Text(initials)
                     .font(.system(size: size * 0.38, weight: .bold, design: .rounded)) // fixed: initials sized to the circle
                     .foregroundColor(Palette.text)
@@ -686,6 +698,9 @@ struct AccountsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
+                ProfilePictureCard(user: accounts.signedInUser) { message in
+                    note = message
+                }
                 if accounts.providers.isEmpty {
                     Card(padding: 14) {
                         if accounts.discovering || !accounts.discovered {
