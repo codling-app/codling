@@ -651,8 +651,9 @@ struct PurchaseRequest: Equatable {
 
 // MARK: Screens
 
-/// A person's circle: the picture they chose, or else their initials on
-/// glass, or a person when no one is signed in.
+/// A person's circle: their picture (a photo they chose, or their Apple
+/// Account picture), or else their initials on glass, or a person when no
+/// one is signed in.
 struct AccountCircle: View {
     let user: PaymentProvider.User?
     let size: CGFloat
