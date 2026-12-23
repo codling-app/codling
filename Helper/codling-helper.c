@@ -424,6 +424,14 @@ static void run_and_report(const char *root, const char *program, const char *co
 // how long apt-get update and a download may take in all. A connection that
 // stalls without closing has kept apt-get update waiting for an hour.
 #define apt_timeout "30"
+
+// The quiet level apt-get install runs with: no progress bars, but the
+// lines that explain a refusal, such as which packages have unmet
+// dependencies. apt adds up repeated -q, and from level 2 it leaves those
+// lines out and prints only the error at the end. -q=1 sets the level, so
+// it can stand in as a placeholder (see simulate and install) any number of
+// times.
+#define apt_quiet "-q=1"
 enum { update_time_limit = 5 * 60, download_time_limit = 15 * 60 };
 
 // Exits with the error JSON when the helper is not where Codling installs it.
@@ -1655,13 +1663,13 @@ static int simulate(int count, char **operations) {
     arguments[used++] = "apt-get";
     arguments[used++] = "install";
     arguments[used++] = "-s";
-    arguments[used++] = "-q";
+    arguments[used++] = apt_quiet;
     // Set below when an operation restores a backup or installs a file,
     // which may be older than the version installed, or the same.
     size_t downgrades = used++;
-    arguments[downgrades] = "-q";
+    arguments[downgrades] = apt_quiet;
     size_t reinstalls = used++;
-    arguments[reinstalls] = "-q";
+    arguments[reinstalls] = apt_quiet;
     used = add_operations(root, count, operations, arguments, used, buffer, &restores);
     if (restores & restore_downgrades) {
         arguments[downgrades] = "--allow-downgrades";
@@ -1700,7 +1708,7 @@ static int install(int count, char **words, int download_only) {
     arguments[used++] = "apt-get";
     arguments[used++] = "install";
     arguments[used++] = "-y";
-    arguments[used++] = "-q";
+    arguments[used++] = apt_quiet;
     if (download_only) {
         arguments[used++] = "--download-only";
         arguments[used++] = "-o";
@@ -1709,9 +1717,9 @@ static int install(int count, char **words, int download_only) {
         arguments[used++] = "Acquire::https::Timeout=" apt_timeout;
     }
     size_t downgrades = used++;
-    arguments[downgrades] = "-q";
+    arguments[downgrades] = apt_quiet;
     size_t reinstalls = used++;
-    arguments[reinstalls] = "-q";
+    arguments[reinstalls] = apt_quiet;
     // A changed configuration file is kept, and dpkg asks nothing.
     arguments[used++] = "-o";
     arguments[used++] = "Dpkg::Options::=--force-confdef";
