@@ -73,6 +73,9 @@ jobs:
       - name: Test that Codling keeps a Procursus bootstrap whole
         run: sh scripts/test-essential.sh
 
+      - name: Test that apt installs the version Codling names
+        run: sh scripts/test-exact-versions.sh
+
   website:
     name: Website
     runs-on: ubuntu-latest

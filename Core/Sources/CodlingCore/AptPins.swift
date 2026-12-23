@@ -3,12 +3,13 @@
 import Foundation
 
 /// The priorities apt gives sources and pinned versions, as apt-cache policy
-/// prints them, so that Codling offers as an update only the version apt
-/// would install.
+/// prints them, so that Codling does not offer a version apt is told never
+/// to install (a negative priority).
 ///
-/// Procursus pins its own source above every other (1001), so that no other
-/// source replaces the jailbreak's system packages: apt keeps Procursus's
-/// PreferenceLoader 2.2.6-1 although BigBoss offers 2.2.8.
+/// Procursus pins its own source above every other (1001): asked for a
+/// package by name alone, apt takes Procursus's PreferenceLoader 2.2.6-1
+/// although BigBoss offers 2.2.8. Codling, as Sileo does, offers the newest
+/// version and asks apt for it by name and version (AvailableUpdates).
 public struct AptPins: Equatable {
     /// The priority apt gives a source it reads with no pin of its own.
     public static let defaultPriority = 500

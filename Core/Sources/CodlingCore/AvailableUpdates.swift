@@ -4,17 +4,16 @@ import Foundation
 
 /// Which installed packages the sources offer newer versions of.
 public enum AvailableUpdates {
-    /// For each installed package, the version apt would install when asked
-    /// for it, when that is newer than what is installed; sorted by name.
+    /// For each installed package, the newest version any source offers,
+    /// when that is newer than what is installed; sorted by name.
     ///
-    /// apt takes, of the version installed and the newer ones, the version
-    /// with the highest priority (AptPins), and of those the newest. It does
-    /// not go back to an older version, even one pinned higher, as when
-    /// BigBoss's PreferenceLoader 2.2.8 was installed over Procursus's
-    /// 2.2.6-1 at 1001. A negative priority never counts. The version
-    /// installed takes the highest priority of the sources that offer it, and
-    /// at least AptPins.installedPriority. When sources offer the chosen
-    /// version at the same priority, the first by source address is taken, so
+    /// As in Sileo, the priority apt gives a source does not count: Codling
+    /// asks apt for the version by name (PackageOperation.install), which
+    /// apt installs although a source it ranks higher offers another. So
+    /// BigBoss's PreferenceLoader 2.2.8 is an update over Procursus's
+    /// 2.2.6-1, which apt pins at 1001. A version apt is told never to
+    /// install, at a negative priority (AptPins), is left out. When sources
+    /// offer the newest version, the first by source address is taken, so
     /// that no source is preferred for any other reason.
     public static func find(installed: [String: String], offers: [PackageSummary],
                             pins: AptPins = AptPins()) -> [PackageSummary] {
@@ -26,30 +25,23 @@ public enum AvailableUpdates {
         for (package, packageOffers) in byPackage {
             guard let current = installed[package] else { continue }
             let currentVersion = DebianVersion(current)
-            func priority(_ offer: PackageSummary) -> Int {
-                pins.priority(package: package, version: offer.version, source: offer.source)
-            }
-            let installedPriority = packageOffers
-                .filter { DebianVersion($0.version) == currentVersion }
-                .map(priority)
-                .reduce(AptPins.installedPriority, max)
-            var best: (version: DebianVersion, priority: Int, offer: PackageSummary?) =
-                (currentVersion, installedPriority, nil)
+            var best: PackageSummary?
             for offer in packageOffers {
                 let version = DebianVersion(offer.version)
-                let rank = priority(offer)
-                guard rank >= 0, version > currentVersion else {
+                guard version > currentVersion,
+                      pins.priority(package: package, version: offer.version, source: offer.source) >= 0 else {
                     continue
                 }
-                let order = DebianVersion.compare(version, best.version)
-                let better = rank > best.priority || (rank == best.priority && order > 0)
-                    || (rank == best.priority && order == 0 && best.offer.map { offer.source < $0.source } == true)
-                if better {
-                    best = (version, rank, offer)
+                if let chosen = best {
+                    let order = DebianVersion.compare(version, DebianVersion(chosen.version))
+                    guard order > 0 || (order == 0 && offer.source < chosen.source) else {
+                        continue
+                    }
                 }
+                best = offer
             }
-            if let offer = best.offer, best.version > currentVersion {
-                updates.append(offer)
+            if let best {
+                updates.append(best)
             }
         }
         return updates.sorted(by: PackageCatalog.byName)

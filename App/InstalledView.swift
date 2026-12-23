@@ -87,7 +87,7 @@ struct InstalledView: View {
     /// Queues the updates; the queue bar then confirms them.
     private func upgradeAll() {
         for (package, purchase) in upgradable {
-            queue.add(.install(package.package), name: package.displayName, purchase: purchase)
+            queue.add(.install(package.package, version: package.version), name: package.displayName, purchase: purchase)
         }
     }
 
@@ -337,9 +337,9 @@ private struct PackageDetailView: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
-                    if reinstallFrom != nil {
+                    if let reinstallFrom {
                         Button("REINSTALL") {
-                            queue.add(.reinstall(package.identifier), name: package.name)
+                            queue.add(.reinstall(package.identifier, version: reinstallFrom.version), name: package.name)
                         }
                         .buttonStyle(CapsuleButtonStyle(color: Palette.text))
                         .accessibilityLabel("Reinstall")

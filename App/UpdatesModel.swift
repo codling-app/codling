@@ -3,9 +3,9 @@
 import SwiftUI
 import UserNotifications
 
-/// The newer versions the sources offer of installed packages that apt
-/// would install, for the Installed tab, its badge and the number on
-/// Codling's icon.
+/// The newest versions the sources offer of installed packages, when newer
+/// than the ones installed (AvailableUpdates), for the Installed tab, its
+/// badge and the number on Codling's icon.
 @MainActor
 final class UpdatesModel: ObservableObject {
     @Published private(set) var updates: [PackageSummary] = []
@@ -15,8 +15,8 @@ final class UpdatesModel: ObservableObject {
     /// architecture is the device's: on RootHide, a rootless build counts
     /// as an update only as RootlessConversion.offersForUpdates says.
     /// apt's priorities are asked for each time, as apt reads its lists and
-    /// sources again in the background. If apt cannot answer, every source
-    /// counts as unpinned.
+    /// sources again in the background, to leave out versions apt is told
+    /// never to install. If apt cannot answer, none is left out.
     func refresh(store: IndexStore?, installed: [String: String], architecture: String) async {
         if let store, !installed.isEmpty {
             let offers = (try? await store.offers(ofAny: Array(installed.keys))) ?? []
@@ -35,12 +35,6 @@ final class UpdatesModel: ObservableObject {
             updates = []
         }
         await showOnIcon(updates.count)
-    }
-
-    /// Whether apt would install a newer version of the package than the
-    /// one installed.
-    func offersUpdate(of package: String) -> Bool {
-        updates.contains { $0.package == package }
     }
 
     private static let askedKey = "AskedToBadgeIcon"

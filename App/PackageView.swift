@@ -407,7 +407,6 @@ private struct PackageActions: View {
     @EnvironmentObject private var queue: QueueModel
     @EnvironmentObject private var accounts: PaymentAccounts
     @EnvironmentObject private var sources: SourcesModel
-    @EnvironmentObject private var updates: UpdatesModel
     @State private var offer: PaidOffer = .loading
     @State private var buying = false
     /// The button whose edge the light runs around once, after a tap that
@@ -446,11 +445,11 @@ private struct PackageActions: View {
                     : DebianVersion($0) > DebianVersion(current)
             }
         } ?? false
-        // apt installs the version it prefers (AptPins), which the updates
-        // list follows: a newer version from a source apt ranks lower is no
-        // update.
-        let upgradable = newer && (converting || updates.offersUpdate(of: identifier))
-        let keptByApt = newer && !upgradable
+        // As in Sileo, a newer version is an update whichever source offers
+        // it, and Codling asks apt for that version by name, although a
+        // source apt ranks higher offers another, as Procursus is for the
+        // jailbreak's own packages.
+        let upgradable = newer
         VStack(alignment: .leading, spacing: 8) {
             if let queued = queue.operation(for: identifier), lit == nil {
                 HStack {
@@ -477,7 +476,7 @@ private struct PackageActions: View {
                             } else if converting {
                                 convertButton(update: false, purchase: nil)
                             } else {
-                                action("GET", .install(identifier))
+                                action("GET", .install(identifier, version: available))
                             }
                         }
                     } else {
@@ -489,19 +488,13 @@ private struct PackageActions: View {
                             } else if converting {
                                 convertButton(update: true, purchase: nil)
                             } else {
-                                action("UPDATE", .install(identifier))
+                                action("UPDATE", .install(identifier, version: available))
                             }
                         } else if reinstallable(installedVersion) {
-                            action("REINSTALL", .reinstall(identifier))
+                            action("REINSTALL", .reinstall(identifier, version: available))
                         }
                         action("REMOVE", .remove(identifier), destructive: true)
                     }
-                }
-                if keptByApt {
-                    Text("apt keeps the version installed: another of your sources offers this package and apt ranks it higher, as Procursus is for the jailbreak's own packages.")
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if converting && available != nil && (installedVersion == nil || upgradable) {
                     Text(conversionNote)

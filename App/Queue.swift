@@ -350,7 +350,7 @@ final class QueueModel: ObservableObject {
         // against the hash they list.
         var operations: [PackageOperation] = []
         for item in queued {
-            guard let purchase = item.purchase, case .install(let package) = item.operation else {
+            guard let purchase = item.purchase, case .install(let package, _) = item.operation else {
                 operations.append(item.operation)
                 continue
             }
@@ -421,7 +421,7 @@ final class QueueModel: ObservableObject {
                 || AptListsFreshness.mentionsUnknownDependency(result.output)
         }
         let installs = operations.compactMap { operation -> String? in
-            if case .install(let package) = operation { return package }
+            if case .install(let package, _) = operation { return package }
             return nil
         }
         guard !installs.isEmpty else { return false }
@@ -746,7 +746,7 @@ final class QueueModel: ObservableObject {
             return result
         }
         for (index, operation) in operations.enumerated() {
-            guard case .install(let package) = operation,
+            guard case .install(let package, _) = operation,
                   let version = plan.changes.first(where: {
                       $0.package == package && ($0.kind == .install || $0.kind == .upgrade)
                   })?.version,
@@ -1145,7 +1145,7 @@ struct QueueView: View {
 
     private func verb(_ operation: PackageOperation) -> String {
         switch operation {
-        case .install(let package): return installed.version(of: package) == nil ? "Install" : "Upgrade"
+        case .install(let package, _): return installed.version(of: package) == nil ? "Install" : "Upgrade"
         case .remove: return "Remove"
         case .reinstall: return "Reinstall"
         case .restore(_, let version): return "Restore \(version)"
