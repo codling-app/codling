@@ -119,8 +119,13 @@
 //   codling-helper burrow-loader burrow|ellekit
 //                          makes Burrow's or ElleKit's loader the one that
 //                          loads tweaks into new processes, with burrowctl
-//                          loader. Burrow's guard goes back to ElleKit's by
-//                          itself when Burrow's loader crashes.
+//                          loader. Only an older Burrow, installed beside
+//                          ElleKit, switches; one that replaces ElleKit says
+//                          there is nothing to switch.
+//   codling-helper burrow-resume
+//                          turns every tweak back on with burrowctl resume,
+//                          after the guard of a Burrow that replaces ElleKit
+//                          turned them all off, when the user asks.
 //   codling-helper burrow-clear-crashes
 //                          empties Burrow's crash log with burrowctl
 //                          clear-crashes, when the user asks. Safe Mode's
@@ -2611,6 +2616,15 @@ static int burrow_loader(const char *which) {
     return 0;
 }
 
+static int burrow_resume(void) {
+    char root[PATH_MAX];
+    require_root(root);
+    const char *const arguments[] = { "burrowctl", "resume", NULL };
+    run_and_report(root, burrowctl, arguments);
+    putchar('\n');
+    return 0;
+}
+
 static int burrow_clear_crashes(void) {
     char root[PATH_MAX];
     require_root(root);
@@ -2677,6 +2691,9 @@ int main(int argc, char **argv) {
     if (argc == 3 && strcmp(argv[1], "burrow-loader") == 0) {
         return burrow_loader(argv[2]);
     }
+    if (argc == 2 && strcmp(argv[1], "burrow-resume") == 0) {
+        return burrow_resume();
+    }
     if (argc == 2 && strcmp(argv[1], "burrow-clear-crashes") == 0) {
         return burrow_clear_crashes();
     }
@@ -2684,7 +2701,7 @@ int main(int argc, char **argv) {
           "       apply [--trust-unsigned] [--allow-removals] OPERATION... |\n"
           "       download [--trust-unsigned] [--allow-removals] OPERATION... | respring | backup PACKAGE... |\n"
           "       add-source URI | remove-source URI | take-purchase PACKAGE VERSION | take-file TOKEN |\n"
-          "       burrow-state | burrow-tweak on|off TWEAK [PROCESS] | burrow-loader burrow|ellekit |\n"
+          "       burrow-state | burrow-tweak on|off TWEAK [PROCESS] | burrow-loader burrow|ellekit | burrow-resume |\n"
           "       burrow-clear-crashes\n", stderr);
     return 64;
 }

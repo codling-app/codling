@@ -18,10 +18,21 @@ public struct BurrowState: Decodable, Equatable {
     /// When Burrow's loader took over, which is when Safe Mode started; nil
     /// while another loader loads the tweaks.
     public var safeModeSince: Date?
-    /// The end of the guard's close watch after a switch to Burrow's loader.
+    /// The end of the guard's close watch: after an install or an update of
+    /// a Burrow that replaces ElleKit, or after a switch to Burrow's loader
+    /// with an older Burrow.
     public var trialUntil: Date?
-    /// Why the guard went back to ElleKit's loader, when it did.
+    /// Why the guard of an older Burrow, which installed beside ElleKit, went
+    /// back to ElleKit's loader, when it did.
     public var wentBack: WentBack?
+    /// True for a Burrow that replaces ElleKit: it is the only tweak loader
+    /// and hooking engine, so there is nothing to switch. Older builds do not
+    /// give it.
+    public var replacesElleKit: Bool?
+    /// When and why the guard of a Burrow that replaces ElleKit turned every
+    /// tweak off, while they are off. Turning them back on is
+    /// `burrowctl resume`.
+    public var tweaksOff: WentBack?
     /// "none", "valid" or "invalid". With invalid settings the loader loads
     /// no tweaks at all until they are fixed.
     public var settings: String
@@ -129,9 +140,16 @@ public struct BurrowState: Decodable, Equatable {
         public var otherTweaks: [String] { tweaks.filter { $0 != tweak }.sorted() }
     }
 
+    /// When and why the guard acted.
     public struct WentBack: Decodable, Equatable {
         public var date: Date?
         public var reason: String
+    }
+
+    /// Whether the switch between Burrow's loader and ElleKit's applies: only
+    /// to an older Burrow, installed beside ElleKit.
+    public var offersLoaderSwitch: Bool {
+        replacesElleKit != true && (loader == "Burrow" || loader == "ElleKit")
     }
 
     public struct Tweak: Decodable, Equatable, Identifiable {

@@ -240,7 +240,14 @@ enum RootHelper {
         run(["burrow-clear-crashes"], timeoutMilliseconds: 30_000).flatMap { decode(CommandResult.self, from: $0) }
     }
 
+    /// Turns every tweak back on after the guard of a Burrow that replaces
+    /// ElleKit turned them all off.
+    static func burrowResume() -> Result<CommandResult, Failure> {
+        run(["burrow-resume"], timeoutMilliseconds: 30_000).flatMap { decode(CommandResult.self, from: $0) }
+    }
+
     /// Makes Burrow's or ElleKit's loader load the tweaks into new processes.
+    /// Only an older Burrow, installed beside ElleKit, switches.
     static func burrowLoader(burrow: Bool) -> Result<CommandResult, Failure> {
         run(["burrow-loader", burrow ? "burrow" : "ellekit"], timeoutMilliseconds: 60_000)
             .flatMap { decode(CommandResult.self, from: $0) }
