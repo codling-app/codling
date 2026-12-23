@@ -280,4 +280,31 @@ final class BurrowStateTests: XCTestCase {
         XCTAssertEqual(state.wentBack?.reason, "SpringBoard crashed twice")
         XCTAssertNotNil(state.wentBack?.date)
     }
+
+    /// An older Burrow, beside ElleKit, gives neither key; the switch applies.
+    func testOlderBurrowOffersTheSwitch() throws {
+        let state = try BurrowState.decode(Data(sample.utf8))
+        XCTAssertNil(state.replacesElleKit)
+        XCTAssertNil(state.tweaksOff)
+        XCTAssertEqual(state.offersLoaderSwitch, state.loader == "Burrow" || state.loader == "ElleKit")
+    }
+
+    /// A Burrow that replaces ElleKit has nothing to switch, and its guard
+    /// turns every tweak off instead of going back.
+    func testBurrowThatReplacesElleKit() throws {
+        let text = sample.replacingOccurrences(
+            of: "\"wentBack\":null",
+            with: "\"wentBack\":null,\"replacesElleKit\":true,\"tweaksOff\":{\"date\":\"2026-12-23T12:00:00Z\","
+                + "\"reason\":\"SpringBoard crashed 2 times soon after Burrow started loading the tweaks\"}")
+        let state = try BurrowState.decode(Data(text.utf8))
+        XCTAssertEqual(state.replacesElleKit, true)
+        XCTAssertFalse(state.offersLoaderSwitch)
+        XCTAssertEqual(state.tweaksOff?.reason, "SpringBoard crashed 2 times soon after Burrow started loading the tweaks")
+        XCTAssertNotNil(state.tweaksOff?.date)
+
+        let on = try BurrowState.decode(Data(sample.replacingOccurrences(
+            of: "\"wentBack\":null", with: "\"wentBack\":null,\"replacesElleKit\":true,\"tweaksOff\":null").utf8))
+        XCTAssertNil(on.tweaksOff)
+        XCTAssertFalse(on.offersLoaderSwitch)
+    }
 }

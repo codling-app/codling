@@ -172,7 +172,33 @@ final class BurrowModel: ObservableObject {
         await load()
     }
 
+    /// Turns every tweak back on after Burrow's guard turned them all off.
+    func resume(origin: String) async {
+        guard working == nil else {
+            return
+        }
+        working = "Turning the tweaks back on"
+        let result = await Task.detached(priority: .userInitiated) { RootHelper.burrowResume() }.value
+        working = nil
+        switch result {
+        case .failure(let failure):
+            outcome = Outcome(origin: origin, title: "The Tweaks Are Still Off", message: failure.message, offersRespring: false)
+        case .success(let command) where command.status != 0:
+            outcome = Outcome(origin: origin, title: "The Tweaks Are Still Off",
+                              message: command.output.trimmingCharacters(in: .whitespacesAndNewlines),
+                              offersRespring: false)
+        case .success:
+            outcome = Outcome(
+                origin: origin,
+                title: "The Tweaks Are Back On",
+                message: "New processes load their tweaks again. For the next 15 minutes Burrow watches SpringBoard closely and turns every tweak off again if SpringBoard crashes twice. Restart SpringBoard to load it with its tweaks.",
+                offersRespring: true)
+        }
+        await load()
+    }
+
     /// Makes Burrow's or ElleKit's loader load the tweaks into new processes.
+    /// Only an older Burrow, installed beside ElleKit, switches.
     func useLoader(burrow: Bool, origin: String) async {
         guard working == nil else {
             return
@@ -415,8 +441,13 @@ private struct BurrowStateSections: View {
                     TweakInjectionOffNote()
                         .padding(.top, 2)
                 }
-                if let until = state.trialUntil {
-                    ToolNote(text: "Burrow watches SpringBoard closely until \(Self.format(until)), and goes back to ElleKit's loader by itself if SpringBoard crashes twice.")
+                if let off = state.tweaksOff {
+                    ToolNote(text: "Burrow turned every tweak off\(off.date.map { " on \(Self.format($0))" } ?? ""): \(off.reason). No tweak loads into new processes until you turn them back on.")
+                        .padding(.top, 2)
+                } else if let until = state.trialUntil {
+                    ToolNote(text: state.replacesElleKit == true
+                        ? "Burrow watches SpringBoard closely until \(Self.format(until)), and turns every tweak off by itself if SpringBoard crashes twice."
+                        : "Burrow watches SpringBoard closely until \(Self.format(until)), and goes back to ElleKit's loader by itself if SpringBoard crashes twice.")
                         .padding(.top, 2)
                 }
                 if let back = state.wentBack {
@@ -428,7 +459,21 @@ private struct BurrowStateSections: View {
                         .padding(.top, 2)
                 }
             }
-            if state.loader == "Burrow" || state.loader == "ElleKit" {
+            if state.tweaksOff != nil {
+                Button("Turn Tweaks Back On") {
+                    ConfirmPopup.show(.init(
+                        symbol: "arrow.uturn.backward",
+                        color: .orange,
+                        title: "Turn the tweaks back on?",
+                        message: "Burrow turned them off to keep the device working. If SpringBoard crashes twice in the next 15 minutes, it turns them off again.",
+                        confirmTitle: "Turn Back On")) {
+                        Task { await model.resume(origin: Self.origin) }
+                    }
+                }
+                .buttonStyle(TintedButtonStyle())
+                .disabled(model.working != nil)
+                .padding(.top, 12)
+            } else if state.offersLoaderSwitch {
                 Button(state.usesBurrowLoader ? "Go Back to ElleKit's Loader" : "Use Burrow's Loader") {
                     let toBurrow = !state.usesBurrowLoader
                     ConfirmPopup.show(.init(
