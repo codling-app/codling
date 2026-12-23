@@ -98,6 +98,14 @@ make_deb() {
   mkdir -p "$root/DEBIAN" "$root$prefix/Applications"
   cp -R "$bundle" "$root$prefix/Applications/$bundle_name.app"
 
+  # Provides: cydia keeps the bootstrap whole when Codling is the only
+  # package manager. Procursus's essential package, which cannot be removed,
+  # depends on Sileo, Zebra, Installer, cydia or openssh-server, so that a
+  # device always keeps a way to manage its packages. A first jailbreak that
+  # installs only Codling left that dependency unmet, and apt then refused
+  # every change. Only the unversioned name is provided: a package that
+  # needs a version of Cydia itself still does not install.
+  # scripts/test-essential.sh checks this with a real apt.
   cat > "$root/DEBIAN/control" <<CONTROL
 Package: $identifier
 Name: Codling
@@ -110,6 +118,7 @@ Maintainer: Ultra Team
 Author: Ultra Team
 Section: Packaging
 Depends: firmware (>= 15.0), uikittools
+Provides: cydia
 Homepage: https://github.com/Nexus-jb/codling
 CONTROL
 

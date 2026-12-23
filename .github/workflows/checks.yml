@@ -70,6 +70,9 @@ jobs:
       - name: Test that apt's reasons for refusing a change reach Codling
         run: sh scripts/test-apt-output.sh
 
+      - name: Test that Codling keeps a Procursus bootstrap whole
+        run: sh scripts/test-essential.sh
+
   website:
     name: Website
     runs-on: ubuntu-latest
