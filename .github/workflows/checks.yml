@@ -67,6 +67,9 @@ jobs:
       - name: Test the helper's cleaning of apt's lists
         run: sh scripts/test-apt-lists.sh
 
+      - name: Test that apt's reasons for refusing a change reach Codling
+        run: sh scripts/test-apt-output.sh
+
   website:
     name: Website
     runs-on: ubuntu-latest
