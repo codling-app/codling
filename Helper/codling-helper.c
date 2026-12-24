@@ -129,6 +129,10 @@
 //                          turns every tweak back on with burrowctl resume,
 //                          after the guard of a Burrow that replaces ElleKit
 //                          turned them all off, when the user asks.
+//   codling-helper burrow-exit-safe-mode
+//                          takes SpringBoard out of ElleKit's safe mode with
+//                          burrowctl exit-safe-mode, when the user asks, so
+//                          that it starts again with its tweaks.
 //   codling-helper burrow-clear-crashes
 //                          empties Burrow's crash log with burrowctl
 //                          clear-crashes, when the user asks. Safe Mode's
@@ -2652,6 +2656,15 @@ static int burrow_resume(void) {
     return 0;
 }
 
+static int burrow_exit_safe_mode(void) {
+    char root[PATH_MAX];
+    require_root(root);
+    const char *const arguments[] = { "burrowctl", "exit-safe-mode", NULL };
+    run_and_report(root, burrowctl, arguments);
+    putchar('\n');
+    return 0;
+}
+
 static int burrow_clear_crashes(void) {
     char root[PATH_MAX];
     require_root(root);
@@ -2754,6 +2767,9 @@ int main(int argc, char **argv) {
     if (argc == 2 && strcmp(argv[1], "burrow-resume") == 0) {
         return burrow_resume();
     }
+    if (argc == 2 && strcmp(argv[1], "burrow-exit-safe-mode") == 0) {
+        return burrow_exit_safe_mode();
+    }
     if (argc == 2 && strcmp(argv[1], "burrow-clear-crashes") == 0) {
         return burrow_clear_crashes();
     }
@@ -2765,6 +2781,6 @@ int main(int argc, char **argv) {
           "       download [--trust-unsigned] [--allow-removals] OPERATION... | respring | backup PACKAGE... |\n"
           "       add-source URI | remove-source URI | take-purchase PACKAGE VERSION | take-file TOKEN |\n"
           "       burrow-state | burrow-tweak on|off TWEAK [PROCESS] | burrow-loader burrow|ellekit | burrow-resume |\n"
-          "       burrow-clear-crashes | burrow-report NAME\n", stderr);
+          "       burrow-exit-safe-mode | burrow-clear-crashes | burrow-report NAME\n", stderr);
     return 64;
 }

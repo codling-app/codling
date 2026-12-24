@@ -335,4 +335,22 @@ final class BurrowStateTests: XCTestCase {
         XCTAssertNil(on.tweaksOff)
         XCTAssertFalse(on.offersLoaderSwitch)
     }
+
+    /// SpringBoard in ElleKit's safe mode: since when and why, while it is.
+    func testSpringBoardSafeMode() throws {
+        let text = sample.replacingOccurrences(
+            of: "\"wentBack\":null",
+            with: "\"wentBack\":null,\"replacesElleKit\":true,\"springBoardSafeMode\":{\"date\":\"2026-12-24T18:17:00Z\","
+                + "\"reason\":\"SpringBoard sent itself SIGSEGV, as a Safe Mode button in Control Center does\"}")
+        let state = try BurrowState.decode(Data(text.utf8))
+        XCTAssertEqual(state.springBoardSafeMode?.reason,
+                       "SpringBoard sent itself SIGSEGV, as a Safe Mode button in Control Center does")
+        XCTAssertNotNil(state.springBoardSafeMode?.date)
+
+        // Out of safe mode, and an older Burrow, which does not say.
+        let out = try BurrowState.decode(Data(sample.replacingOccurrences(
+            of: "\"wentBack\":null", with: "\"wentBack\":null,\"springBoardSafeMode\":null").utf8))
+        XCTAssertNil(out.springBoardSafeMode)
+        XCTAssertNil(try BurrowState.decode(Data(sample.utf8)).springBoardSafeMode)
+    }
 }
