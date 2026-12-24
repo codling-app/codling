@@ -243,6 +243,30 @@ final class BurrowModel: ObservableObject {
         await load()
     }
 
+    /// Takes SpringBoard out of ElleKit's safe mode: Burrow restarts it with
+    /// its tweaks.
+    func exitSpringBoardSafeMode(origin: String) async {
+        guard working == nil else {
+            return
+        }
+        working = "Leaving Safe Mode"
+        let result = await Task.detached(priority: .userInitiated) { RootHelper.burrowExitSafeMode() }.value
+        working = nil
+        switch result {
+        case .failure(let failure):
+            outcome = Outcome(origin: origin, title: "SpringBoard Is Still in Safe Mode", message: failure.message,
+                              offersRespring: false)
+        case .success(let command) where command.status != 0:
+            outcome = Outcome(origin: origin, title: "SpringBoard Is Still in Safe Mode",
+                              message: command.output.trimmingCharacters(in: .whitespacesAndNewlines),
+                              offersRespring: false)
+        case .success:
+            outcome = Outcome(origin: origin, title: "SpringBoard Left Safe Mode",
+                              message: "SpringBoard starts again with its tweaks.", offersRespring: false)
+        }
+        await load()
+    }
+
     /// Makes Burrow's or ElleKit's loader load the tweaks into new processes.
     /// Only an older Burrow, installed beside ElleKit, switches.
     func useLoader(burrow: Bool, origin: String) async {
@@ -487,6 +511,10 @@ private struct BurrowStateSections: View {
                     TweakInjectionOffNote()
                         .padding(.top, 2)
                 }
+                if let safeMode = state.springBoardSafeMode {
+                    ToolNote(text: "SpringBoard is in Safe Mode\(safeMode.date.map { " since \(Self.format($0))" } ?? "")\(safeMode.reason.isEmpty ? "" : ": \(safeMode.reason)"). It starts without tweaks until you exit Safe Mode; apps still load theirs.")
+                        .padding(.top, 2)
+                }
                 if let off = state.tweaksOff {
                     ToolNote(text: "Burrow turned every tweak off\(off.date.map { " on \(Self.format($0))" } ?? ""): \(off.reason). No tweak loads into new processes until you turn them back on.")
                         .padding(.top, 2)
@@ -504,6 +532,21 @@ private struct BurrowStateSections: View {
                     ToolNote(text: "Burrow's settings below take effect once Burrow's loader loads the tweaks.")
                         .padding(.top, 2)
                 }
+            }
+            if state.springBoardSafeMode != nil {
+                Button("Exit Safe Mode") {
+                    ConfirmPopup.show(.init(
+                        symbol: "arrow.uturn.backward",
+                        color: .orange,
+                        title: "Exit Safe Mode?",
+                        message: "SpringBoard restarts with its tweaks.",
+                        confirmTitle: "Exit Safe Mode")) {
+                        Task { await model.exitSpringBoardSafeMode(origin: Self.origin) }
+                    }
+                }
+                .buttonStyle(TintedButtonStyle())
+                .disabled(model.working != nil)
+                .padding(.top, 12)
             }
             if state.tweaksOff != nil {
                 Button("Turn Tweaks Back On") {

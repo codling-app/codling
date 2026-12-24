@@ -252,6 +252,12 @@ enum RootHelper {
         run(["burrow-resume"], timeoutMilliseconds: 30_000).flatMap { decode(CommandResult.self, from: $0) }
     }
 
+    /// Takes SpringBoard out of ElleKit's safe mode, so that it starts again
+    /// with its tweaks.
+    static func burrowExitSafeMode() -> Result<CommandResult, Failure> {
+        run(["burrow-exit-safe-mode"], timeoutMilliseconds: 30_000).flatMap { decode(CommandResult.self, from: $0) }
+    }
+
     /// Makes Burrow's or ElleKit's loader load the tweaks into new processes.
     /// Only an older Burrow, installed beside ElleKit, switches.
     static func burrowLoader(burrow: Bool) -> Result<CommandResult, Failure> {

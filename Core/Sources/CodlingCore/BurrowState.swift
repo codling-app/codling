@@ -33,6 +33,11 @@ public struct BurrowState: Decodable, Equatable {
     /// tweak off, while they are off. Turning them back on is
     /// `burrowctl resume`.
     public var tweaksOff: WentBack?
+    /// Since when and why SpringBoard is in ElleKit's safe mode, starting
+    /// without tweaks, while it is, as a Safe Mode button in Control Center
+    /// asks. Leaving it is `burrowctl exit-safe-mode`. Older builds do not
+    /// give it.
+    public var springBoardSafeMode: WentBack?
     /// "none", "valid" or "invalid". With invalid settings the loader loads
     /// no tweaks at all until they are fixed.
     public var settings: String
