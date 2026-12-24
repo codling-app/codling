@@ -58,9 +58,11 @@ works on real devices.
   for rootless shows a Convert button: Codling downloads it, paid ones from
   your account included, and hands it to RootHide Patcher; share the
   converted file back to Codling to install it.
-- **Updates as apt sees them.** Codling offers as an update only the version
-  apt would install, following the priorities apt gives your sources, such
-  as the jailbreak's own Procursus source over any other.
+- **The newest version from any source.** As in Sileo, Codling offers the
+  newest version any of your sources has, and asks apt for that version by
+  name, so a source apt ranks higher, as the jailbreak's own Procursus
+  source is, does not hold back a newer version from another. A version apt
+  is told never to install is not offered.
 - **Add to Codling buttons.** A repository's page can link to
   `codling://source/` with its address, and Codling asks before adding it.
   `codling://package/` opens a package's page.

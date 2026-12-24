@@ -6,10 +6,16 @@ import Foundation
 /// install its version again, or put back a version Codling backed up
 /// before an earlier change.
 public enum PackageOperation: Hashable {
-    case install(String)
+    /// Installs or upgrades a package: the version given, as Sileo does,
+    /// or without one the version apt prefers. With a version, apt installs
+    /// that one although a source it ranks higher offers another, as
+    /// Procursus pins its own packages above every other source.
+    case install(String, version: String? = nil)
     case remove(String)
-    /// Installs the version installed again, from apt's sources.
-    case reinstall(String)
+    /// Installs the version installed again, from apt's sources: the
+    /// version given, or without one the version apt prefers, which may
+    /// differ when a source apt ranks higher offers another.
+    case reinstall(String, version: String? = nil)
     case restore(String, version: String)
     /// Installs a purchased package from the download the helper checked
     /// with take-purchase.
@@ -21,14 +27,14 @@ public enum PackageOperation: Hashable {
 
     public var package: String {
         switch self {
-        case .install(let name), .remove(let name), .reinstall(let name), .restore(let name, _),
+        case .install(let name, _), .remove(let name), .reinstall(let name, _), .restore(let name, _),
              .purchased(let name, _), .file(let name, _):
             return name
         }
     }
 
-    /// The form the root helper takes: +name, -name, =name, @name=version,
-    /// $name=version or %TOKEN.
+    /// The form the root helper takes: +name or +name=version, -name,
+    /// =name or =name=version, @name=version, $name=version or %TOKEN.
     /// Whether apt only removes a package for it: apt works that out from
     /// what is installed, without its lists of what sources offer.
     public var isRemoval: Bool {
@@ -40,20 +46,23 @@ public enum PackageOperation: Hashable {
 
     public var helperArgument: String {
         switch self {
-        case .install(let name): return "+" + name
+        case .install(let name, let version): return "+" + name + (version.map { "=" + $0 } ?? "")
         case .remove(let name): return "-" + name
-        case .reinstall(let name): return "=" + name
+        case .reinstall(let name, let version): return "=" + name + (version.map { "=" + $0 } ?? "")
         case .restore(let name, let version): return "@" + name + "=" + version
         case .purchased(let name, let version): return "$" + name + "=" + version
         case .file(_, let token): return "%" + token
         }
     }
 
-    /// Whether the helper accepts it: a valid name, for a restore or a
-    /// purchase a valid version, and for a file a valid token.
+    /// Whether the helper accepts it: a valid name, for a restore, a
+    /// purchase and an install or reinstall of a given version a valid
+    /// version, and for a file a valid token.
     public var isValid: Bool {
         switch self {
         case .restore(_, let version), .purchased(_, let version):
+            guard Self.isValidVersion(version) else { return false }
+        case .install(_, let version?), .reinstall(_, let version?):
             guard Self.isValidVersion(version) else { return false }
         case .file(_, let token):
             guard Self.isValidFileToken(token) else { return false }

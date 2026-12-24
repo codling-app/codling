@@ -61,32 +61,46 @@ final class AvailableUpdatesTests: XCTestCase {
         XCTAssertEqual(AptPins.parse("").priority(package: "x", version: "1", source: procursus), 500)
     }
 
-    // apt keeps Procursus's PreferenceLoader, pinned at 1001, although
-    // BigBoss offers a newer version at 500.
-    func testAPinnedSourceKeepsItsVersion() {
+    // As in Sileo, BigBoss's PreferenceLoader 2.2.8 is an update over
+    // Procursus's 2.2.6-1, although apt pins Procursus at 1001: Codling asks
+    // apt for 2.2.8 by name.
+    func testTheNewestVersionFromAnySourceIsTheUpdate() {
         let pins = AptPins.parse(policy)
         let offers = [offer(procursus, "preferenceloader", "2.2.6-1"), offer(bigBoss, "preferenceloader", "2.2.8"),
                       offer(procursus, "uikittools", "2.1.8"), offer(bigBoss, "com.example.other", "2.0")]
         let found = AvailableUpdates.find(
             installed: ["preferenceloader": "2.2.6-1", "uikittools": "2.1.7", "com.example.other": "1.0"],
             offers: offers, pins: pins)
-        XCTAssertEqual(found.map(\.package), ["com.example.other", "uikittools"])
-        // Without apt's priorities, the newest version wins.
-        XCTAssertEqual(AvailableUpdates.find(installed: ["preferenceloader": "2.2.6-1"], offers: offers).map(\.version),
-                       ["2.2.8"])
+        XCTAssertEqual(found.map(\.package), ["com.example.other", "preferenceloader", "uikittools"])
+        XCTAssertEqual(found.map(\.version), ["2.0", "2.2.8", "2.1.8"])
+        XCTAssertEqual(found.first { $0.package == "preferenceloader" }?.source, bigBoss)
+        XCTAssertEqual(AvailableUpdates.find(installed: ["preferenceloader": "2.2.6-1"], offers: offers), found.filter {
+            $0.package == "preferenceloader"
+        })
     }
 
-    // A newer version from the pinned source is still an update, and is
-    // taken over a newer one from a source of lower priority.
-    func testThePinnedSourceWinsOverNewerVersions() {
+    // A newer version from the pinned source loses to a newer one still
+    // from a source of lower priority.
+    func testTheNewestVersionWinsOverThePinnedSource() {
         let pins = AptPins.parse(policy)
         let found = AvailableUpdates.find(
             installed: ["preferenceloader": "2.2.6-1"],
             offers: [offer(procursus, "preferenceloader", "2.2.6-1"), offer(procursus, "preferenceloader", "2.2.7"),
                      offer(bigBoss, "preferenceloader", "2.2.8")],
             pins: pins)
-        XCTAssertEqual(found.map(\.version), ["2.2.7"])
-        XCTAssertEqual(found.map(\.source), [procursus])
+        XCTAssertEqual(found.map(\.version), ["2.2.8"])
+        XCTAssertEqual(found.map(\.source), [bigBoss])
+    }
+
+    // A version apt is told never to install is no update; another version
+    // of the same package still is.
+    func testANegativePriorityIsLeftOut() {
+        let pins = AptPins.parse(policy + "\n     com.example.blocked -> 2.0 with priority -1\n")
+        let offers = [offer(chariz, "com.example.blocked", "2.0"), offer(chariz, "com.example.blocked", "1.5")]
+        XCTAssertEqual(AvailableUpdates.find(installed: ["com.example.blocked": "1.0"], offers: offers, pins: pins)
+                        .map(\.version), ["1.5"])
+        XCTAssertEqual(AvailableUpdates.find(installed: ["com.example.blocked": "1.0"], offers: offers).map(\.version),
+                       ["2.0"])
     }
 
     // An installed version no source offers keeps the low priority of

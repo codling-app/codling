@@ -36,8 +36,12 @@ enum EssentialsOffer {
         defaults.set(true, forKey: offeredKey)
         guard !missing.isEmpty else { return false }
         for essential in missing {
-            let name = offers.first { $0.package == essential.identifier }?.name ?? essential.name
-            queue.addForReview(.install(essential.identifier), name: name)
+            // The newest version any source offers, as Sileo installs it,
+            // although a source apt ranks higher offers an older one.
+            let newest = offers.filter { $0.package == essential.identifier }
+                .max { DebianVersion($0.version) < DebianVersion($1.version) }
+            queue.addForReview(.install(essential.identifier, version: newest?.version),
+                               name: newest?.name ?? essential.name)
         }
         queue.notice = Essentials.notice(for: missing)
         return true

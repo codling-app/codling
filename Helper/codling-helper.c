@@ -31,8 +31,8 @@
 //   codling-helper pins
 //                          runs apt-cache policy, which prints the priority
 //                          apt gives each source and the packages pinned to
-//                          a version, so that Codling offers as updates only
-//                          the versions apt would install. It changes
+//                          a version, so that Codling does not offer a
+//                          version apt is told never to install. It changes
 //                          nothing and takes no arguments.
 //   codling-helper simulate OPERATION...
 //                          runs apt-get install -s, which works out what a
@@ -40,7 +40,10 @@
 //                          is +package (install or upgrade), -package
 //                          (remove) or =package (install the version
 //                          installed again, from apt's sources), or one of
-//                          those add_operations describes.
+//                          those add_operations describes. +package=version
+//                          and =package=version name the version, which apt
+//                          then installs although a source it ranks higher
+//                          offers another.
 //   codling-helper apply [--trust-unsigned] [--allow-removals] OPERATION...
 //                          makes the change with apt-get install -y. Without
 //                          --trust-unsigned, packages from sources that are
@@ -132,7 +135,9 @@
 //                          settings and events stay.
 //
 // Operations name packages only: letters, digits, "+", "-" and ".", starting
-// with a letter or digit and ending with a letter, a digit or "+". A third
+// with a letter or digit and ending with a letter, a digit or "+". An
+// install or a reinstall may name a version, +package=version or
+// =package=version, which reaches apt as package=version. A third
 // operation, @package=version, installs that version from its backup, a
 // fourth, $package=version, installs a purchased package that take-purchase
 // checked, and a fifth, %TOKEN, installs the file take-file kept; the
@@ -893,8 +898,9 @@ static void stage_purchases(const char *root, int count, char **operations) {
 enum { restore_downgrades = 1, restore_reinstalls = 2 };
 
 // Turns operations into apt-get install arguments: +name installs name,
-// -name removes it (name-), =name installs the version installed again
-// from apt's sources, @name=version installs the backup's file, and
+// +name=version that version of it, -name removes it (name-), =name
+// installs the version installed again from apt's sources, =name=version
+// names that version, @name=version installs the backup's file, and
 // $name=version installs that version of a purchased package, which
 // stage_purchases put in apt's archive cache, and %TOKEN installs the file
 // take-file kept. The strings stay owned by argv or the buffer. Adds to
@@ -960,6 +966,22 @@ static size_t add_operations(const char *root, int count, char **operations, con
             }
             arguments[used++] = buffer[i];
             *restores |= restore_downgrades | restore_reinstalls;
+            continue;
+        }
+        if ((kind == '+' || kind == '=') && strchr(name, '=')) {
+            // A version Codling chose, as Sileo does: apt installs it
+            // although a source it ranks higher offers another.
+            char package[name_limit + 1];
+            const char *version;
+            if (split_versioned(name, package, &version) != 0) {
+                usage_error("An install is not +package=version, or a reinstall =package=version, with a valid "
+                            "package and version.");
+            }
+            snprintf(buffer[i], backup_path_size, "%s=%s", package, version);
+            arguments[used++] = buffer[i];
+            if (kind == '=') {
+                *restores |= restore_reinstalls;
+            }
             continue;
         }
         if ((kind != '+' && kind != '-' && kind != '=') || !valid_package(name)) {

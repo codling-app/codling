@@ -94,6 +94,20 @@ final class AptPlanTests: XCTestCase {
 
     func testOperations() {
         XCTAssertEqual(PackageOperation.install("jq").helperArgument, "+jq")
+        XCTAssertEqual(PackageOperation.install("preferenceloader", version: "2.2.8").helperArgument,
+                       "+preferenceloader=2.2.8")
+        XCTAssertEqual(PackageOperation.install("jq", version: nil).helperArgument, "+jq")
+        XCTAssertEqual(PackageOperation.reinstall("preferenceloader", version: "1:2.2.8-1").helperArgument,
+                       "=preferenceloader=1:2.2.8-1")
+        XCTAssertTrue(PackageOperation.install("preferenceloader", version: "2.2.8").isValid)
+        XCTAssertTrue(PackageOperation.reinstall("preferenceloader", version: "2.2.8").isValid)
+        for version in ["", "2.2.8 x", "../2", "2/3", "-1", "2.2.8\n"] {
+            XCTAssertFalse(PackageOperation.install("preferenceloader", version: version).isValid, version)
+            XCTAssertFalse(PackageOperation.reinstall("preferenceloader", version: version).isValid, version)
+        }
+        XCTAssertFalse(PackageOperation.install("../x", version: "1.0").isValid)
+        XCTAssertEqual(PackageOperation.install("preferenceloader", version: "2.2.8").package, "preferenceloader")
+        XCTAssertNotEqual(PackageOperation.install("jq"), PackageOperation.install("jq", version: "1.7"))
         XCTAssertEqual(PackageOperation.remove("com.example.tweak").helperArgument, "-com.example.tweak")
         XCTAssertTrue(PackageOperation.remove("com.example.tweak").isRemoval)
         XCTAssertFalse(PackageOperation.install("jq").isRemoval)
