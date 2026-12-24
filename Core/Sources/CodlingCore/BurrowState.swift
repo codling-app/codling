@@ -51,6 +51,14 @@ public struct BurrowState: Decodable, Equatable {
     /// The crash log, empty when Burrow does not give it.
     public var crashLog: [Crash] { crashes ?? [] }
 
+    /// The whole crash reports Burrow keeps for the crash log, by name,
+    /// newest first, each once: what Share hands over. Older Burrow builds
+    /// name none.
+    public var keptReports: [String] {
+        var seen = Set<String>()
+        return allCrashes.compactMap(\.reportName).filter { seen.insert($0).inserted }
+    }
+
     /// Every crash Burrow gives, with a suspect or not, newest first. A
     /// crash with no date comes after those with one.
     public var allCrashes: [Crash] {
@@ -114,6 +122,9 @@ public struct BurrowState: Decodable, Equatable {
         public var device: String?
         public var exception: Exception?
         public var frames: [Frame]
+        /// The file name of the whole crash report Burrow keeps, which
+        /// burrowctl report hands over. Older Burrow builds do not give it.
+        public var report: String?
 
         public var id: String {
             incident ?? [process, tweak, date.map { String($0.timeIntervalSince1970) }].compactMap { $0 }.joined(separator: " ")
@@ -121,6 +132,27 @@ public struct BurrowState: Decodable, Equatable {
 
         /// The package that installed the suspect.
         public var package: Package? { tweak.flatMap { packages[$0] } }
+
+        /// The kept report's name, when it is a file name the helper takes:
+        /// never a path, an option or a pattern.
+        public var reportName: String? {
+            guard let report, Self.isReportName(report) else { return nil }
+            return report
+        }
+
+        /// ASCII letters and digits, spaces and "._+-", not starting with "."
+        /// or "-", as the helper's valid_report_name.
+        static func isReportName(_ name: String) -> Bool {
+            guard let first = name.unicodeScalars.first, first != ".", first != "-", name.utf8.count <= 128 else {
+                return false
+            }
+            return name.unicodeScalars.allSatisfy { scalar in
+                switch scalar {
+                case "a"..."z", "A"..."Z", "0"..."9", " ", ".", "_", "+", "-": return true
+                default: return false
+                }
+            }
+        }
 
         /// Whether a tweak is suspected. A crash with none happened outside
         /// every tweak's code.

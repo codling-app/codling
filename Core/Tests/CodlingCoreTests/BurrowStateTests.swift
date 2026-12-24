@@ -188,6 +188,34 @@ final class BurrowStateTests: XCTestCase {
         XCTAssertEqual(try BurrowState.decode(Data(sample.utf8)).allCrashes, [])
     }
 
+    func testKeptReports() throws {
+        func crash(_ incident: Int, tweak: String?, date: String, report: String?) -> String {
+            let suspect = tweak.map { #""\#($0)""# } ?? "null"
+            let kept = report.map { #","report":"\#($0)""# } ?? ""
+            return #"{"bundleIdentifier":"com.apple.springboard","date":"\#(date)","device":null,"exception":null,"frames":[],"incident":"\#(incident)","packages":{},"process":"SpringBoard","reason":null,"system":null,"tweak":\#(suspect),"tweaks":["Foo"]\#(kept)}"#
+        }
+        let suspected = [crash(1, tweak: "Foo", date: "2026-12-23T21:40:00Z", report: "SpringBoard-2026-12-23-214000.ips"),
+                         crash(2, tweak: "Foo", date: "2026-12-23T21:30:00Z", report: "../crashes.plist"),
+                         crash(3, tweak: "Foo", date: "2026-12-23T21:20:00Z", report: nil)]
+        let unsuspected = [crash(4, tweak: nil, date: "2026-12-23T21:45:00Z", report: "SpringBoard-2026-12-23-214500.ips"),
+                           crash(5, tweak: nil, date: "2026-12-23T21:35:00Z", report: "--help"),
+                           crash(6, tweak: nil, date: "2026-12-23T21:25:00Z", report: "SpringBoard-2026-12-23-214000.ips")]
+        let json = sample.replacingOccurrences(
+            of: #""wentBack":null}"#,
+            with: #""wentBack":null,"crashes":[\#(suspected.joined(separator: ","))],"crashesWithoutSuspect":[\#(unsuspected.joined(separator: ","))]}"#)
+        let state = try BurrowState.decode(Data(json.utf8))
+        // Newest first, each once, with and without a suspect, and only
+        // file names: never a path or an option.
+        XCTAssertEqual(state.keptReports, ["SpringBoard-2026-12-23-214500.ips", "SpringBoard-2026-12-23-214000.ips"])
+        XCTAssertEqual(state.allCrashes.first?.report, "SpringBoard-2026-12-23-214500.ips")
+        for name in ["", "*", ".hidden.ips", "a/b.ips", "a\nb.ips", "é.ips", String(repeating: "a", count: 129)] {
+            XCTAssertFalse(BurrowState.Crash.isReportName(name), name)
+        }
+        XCTAssertTrue(BurrowState.Crash.isReportName("SpringBoard-2026-12-23-214000-2.ips"))
+        // An older Burrow names none, so there is nothing to share.
+        XCTAssertEqual(try BurrowState.decode(Data(sample.utf8)).keptReports, [])
+    }
+
     func testOtherTweaksLoadedInACrashedProcess() throws {
         let state = try BurrowState.decode(Data(sample.utf8))
         func crash(_ bundle: String?, _ process: String, suspect: String?, inReport: [String]) throws -> BurrowState.Crash {

@@ -266,22 +266,41 @@ struct CrashLogCard: View {
                 }
                 Divider()
                     .padding(.leading, 16)
-                Button(role: .destructive) {
-                    ConfirmPopup.show(.init(symbol: "trash", color: .red, title: "Clear the crash log?",
-                                            message: "Burrow forgets these crashes and deletes its copies of their reports. Tweaks Safe Mode turned off stay off, and reports not sent or shared yet are gone.",
-                                            confirmTitle: "Clear", destructive: true)) {
-                        Task { await model.clearCrashLog(origin: Self.origin) }
+                HStack(spacing: 12) {
+                    Button(role: .destructive) {
+                        ConfirmPopup.show(.init(symbol: "trash", color: .red, title: "Clear the crash log?",
+                                                message: "Burrow forgets these crashes and deletes its copies of their reports. Tweaks Safe Mode turned off stay off, and reports not sent or shared yet are gone.",
+                                                confirmTitle: "Clear", destructive: true)) {
+                            Task { await model.clearCrashLog(origin: Self.origin) }
+                        }
+                    } label: {
+                        Label("Clear Crash Log", systemImage: "trash")
+                            .foregroundColor(model.working == nil ? .red : .secondary)
+                            .padding(.vertical, 12)
                     }
-                } label: {
-                    Label("Clear Crash Log", systemImage: "trash")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(model.working == nil ? .red : .secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
+                    Spacer(minLength: 0)
+                    // Only a Burrow that names its kept reports hands them
+                    // over.
+                    let kept = state.keptReports
+                    if !kept.isEmpty {
+                        Button {
+                            Task {
+                                let files = await model.reportFiles(kept, origin: Self.origin)
+                                if !files.isEmpty {
+                                    Presenter.share(files)
+                                }
+                            }
+                        } label: {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                                .padding(.vertical, 12)
+                        }
+                        .accessibilityLabel(kept.count == 1 ? "Share the crash report" : "Share the \(kept.count) crash reports")
+                    }
                 }
+                .font(.subheadline.weight(.semibold))
                 .buttonStyle(.borderless)
                 .disabled(model.working != nil)
+                .padding(.horizontal, 16)
             }
             .padding(.top, 8)
             .task(id: crashes.map(\.id)) {
@@ -298,7 +317,7 @@ struct CrashLogCard: View {
                     .accentColor(Palette.text)
             }
             if expanded {
-                CardFooter(text: "Each crash names the tweak it happened in, as a suspect. That is where it crashed, not proof of what caused it: tweaks change the same code, and one can crash in code another changed. A crash with no suspect happened outside every tweak's code; it lists the tweaks that were loaded, and no report of it is sent. Send to Developer appears only for a crash that came back \(BurrowState.reportableRepeats) times, and a report goes only when you send it, through a source that takes crash reports.")
+                CardFooter(text: "Each crash names the tweak it happened in, as a suspect. That is where it crashed, not proof of what caused it: tweaks change the same code, and one can crash in code another changed. A crash with no suspect happened outside every tweak's code; it lists the tweaks that were loaded, and no report of it is sent. Send to Developer appears only for a crash that came back \(BurrowState.reportableRepeats) times, and a report goes only when you send it, through a source that takes crash reports. Share hands the whole crash reports Burrow keeps to wherever you choose; they hold more than Send to Developer sends.")
             }
         }
     }
