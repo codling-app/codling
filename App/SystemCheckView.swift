@@ -11,6 +11,7 @@ struct SystemCheckView: View {
     let sources: SourcesModel
     let burrow: BurrowModel
     @State private var helper: HelperState = .checking
+    @State private var restarting = false
     @Environment(\.dismiss) private var dismiss
 
     enum HelperState {
@@ -33,6 +34,7 @@ struct SystemCheckView: View {
                             .padding(.leading, 4)
                             .accessibilityAddTraits(.isHeader)
                         burrowCard
+                        respringCard
                         helperCard
                         PackageHealthCard(model: health)
                         InstallResultsCard()
@@ -71,6 +73,29 @@ struct SystemCheckView: View {
             }
         }
         .buttonStyle(.plain)
+    }
+
+    /// Restarts SpringBoard whenever the user wants, also after the Queue's
+    /// result was closed with Done.
+    private var respringCard: some View {
+        Card(padding: 14) {
+            ToolHeader(symbol: "arrow.triangle.2.circlepath", color: .orange, title: "Restart SpringBoard") {
+                ToolNote(text: "Tweaks that were installed, upgraded, removed or turned back on take effect after SpringBoard restarts. Only SpringBoard restarts: apps that are open stay open.")
+                if environment.tweakInjectionOff {
+                    TweakInjectionOffNote()
+                }
+            }
+            Button(restarting ? "Restarting SpringBoard" : "Restart SpringBoard") {
+                Task {
+                    restarting = true
+                    await Respring.now()
+                    restarting = false
+                }
+            }
+            .buttonStyle(TintedButtonStyle(color: .orange))
+            .disabled(restarting)
+            .padding(.top, 12)
+        }
     }
 
     private var helperCard: some View {
