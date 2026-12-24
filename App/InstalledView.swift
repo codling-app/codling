@@ -118,7 +118,7 @@ struct InstalledView: View {
                     }
                     if !shown.isEmpty {
                         CardRows(items: shown) { package in
-                            NavigationLink(destination: PackageDetailView(package: package)) {
+                            NavigationLink(destination: InstalledPackagePage(package: package)) {
                                 PackageRow(package: package)
                             }
                             .buttonStyle(CardRowButtonStyle())
@@ -237,6 +237,47 @@ private struct InstalledIcon: View {
             return nil
         }
         return url
+    }
+}
+
+/// An installed package's page: the full page of the source that offers
+/// its newest version (InstalledPage), with its depiction, as from Sources;
+/// the page from dpkg's record when no source offers it, as for a package
+/// installed from a file.
+private struct InstalledPackagePage: View {
+    let package: InstalledPackage
+    @EnvironmentObject private var sources: SourcesModel
+    @Environment(\.device) private var device
+    @State private var page: Page = .looking
+
+    private enum Page {
+        case looking
+        case source(SourceInfo, PackageSummary)
+        case record
+    }
+
+    var body: some View {
+        Group {
+            switch page {
+            case .looking:
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(WallBackground())
+            case .source(let info, let summary):
+                PackageView(source: info, identifier: package.identifier, summary: summary)
+            case .record:
+                PackageDetailView(package: package)
+            }
+        }
+        .task(id: package.identifier) {
+            let offers = (try? await sources.store?.offers(of: package.identifier)) ?? []
+            if let offer = InstalledPage.source(offers: offers, architecture: device.architecture),
+               let info = sources.info(for: offer.source) {
+                page = .source(info, offer)
+            } else {
+                page = .record
+            }
+        }
     }
 }
 
