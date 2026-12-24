@@ -317,7 +317,7 @@ struct CrashLogCard: View {
                     .accentColor(Palette.text)
             }
             if expanded {
-                CardFooter(text: "Each crash names the tweak it happened in, as a suspect. That is where it crashed, not proof of what caused it: tweaks change the same code, and one can crash in code another changed. A crash with no suspect happened outside every tweak's code; it lists the tweaks that were loaded, and no report of it is sent. Send to Developer appears only for a crash that came back \(BurrowState.reportableRepeats) times, and a report goes only when you send it, through a source that takes crash reports. Share hands the whole crash reports Burrow keeps to wherever you choose; they hold more than Send to Developer sends.")
+                CardFooter(text: "Each crash names the tweak it happened in, as a suspect. That is where it crashed, not proof of what caused it: tweaks change the same code, and one can crash in code another changed. A crash with no suspect happened outside every tweak's code; it lists the tweaks that were loaded, and no report of it is sent. Send to Developer appears only for a crash that came back \(BurrowState.reportableRepeats) times, and a report goes only when you send it, through a source that takes crash reports. Share, on a crash or beside Clear Crash Log for all of them, hands the whole crash reports Burrow keeps to wherever you choose; they hold more than Send to Developer sends.")
             }
         }
     }
@@ -353,16 +353,34 @@ struct CrashLogCard: View {
                     .foregroundColor(.secondary)
                     .lineLimit(growing: 3)
             }
-            // A crash with no suspect goes to no developer.
-            if crash.hasSuspect {
+            // Every crash whose whole report Burrow keeps can be shared; a
+            // crash with no suspect goes to no developer.
+            let kept = crash.reportName
+            if crash.hasSuspect || kept != nil {
                 HStack(spacing: 20) {
-                    if reports.sent.contains(crash.id) {
-                        Label("Sent to the developer", systemImage: "checkmark.circle.fill")
-                            .foregroundColor(.green)
-                    } else if let recipients = reports.recipients[crash.id], !recipients.isEmpty {
-                        Button("Send to Developer") { reviewing = crash }
+                    if crash.hasSuspect {
+                        if reports.sent.contains(crash.id) {
+                            Label("Sent to the developer", systemImage: "checkmark.circle.fill")
+                                .foregroundColor(.green)
+                        } else if let recipients = reports.recipients[crash.id], !recipients.isEmpty {
+                            Button("Send to Developer") { reviewing = crash }
+                        }
                     }
-                    if let report = reports.report(for: crash, loader: state.loader) {
+                    if let kept {
+                        Button {
+                            Task {
+                                let files = await model.reportFiles([kept], origin: Self.origin)
+                                if !files.isEmpty {
+                                    Presenter.share(files)
+                                }
+                            }
+                        } label: {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+                        .disabled(model.working != nil)
+                        .accessibilityLabel("Share the whole report of this crash")
+                    } else if crash.hasSuspect, let report = reports.report(for: crash, loader: state.loader) {
+                        // An older Burrow keeps no report to hand over.
                         Button {
                             share(report)
                         } label: {
@@ -381,7 +399,8 @@ struct CrashLogCard: View {
     }
 
     /// Opens the share sheet with the report as a text file, for the user
-    /// to send wherever they choose. It holds the same as Send would send.
+    /// to send wherever they choose, when Burrow keeps no whole report. It
+    /// holds the same as Send would send.
     private func share(_ report: Reports.CrashReport) {
         guard let text = try? Reports.shareText(report) else { return }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("crash-reports", isDirectory: true)
