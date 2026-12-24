@@ -133,6 +133,11 @@
 //                          empties Burrow's crash log with burrowctl
 //                          clear-crashes, when the user asks. Safe Mode's
 //                          settings and events stay.
+//   codling-helper burrow-report NAME
+//                          prints the whole crash report Burrow's crash log
+//                          keeps as NAME, as burrowctl json names it, with
+//                          burrowctl report, for the user to share where
+//                          they choose. It changes nothing.
 //
 // Operations name packages only: letters, digits, "+", "-" and ".", starting
 // with a letter or digit and ending with a letter, a digit or "+". An
@@ -2656,6 +2661,39 @@ static int burrow_clear_crashes(void) {
     return 0;
 }
 
+// The name of a crash report Burrow's crash log keeps, as burrowctl json
+// gives it: a file name, never a path, an option or a pattern.
+static int valid_report_name(const char *name) {
+    return strcmp(name, "*") != 0 && valid_burrow_name(name);
+}
+
+// What burrow-report prints, from the jailbreak root: the report whole, or
+// an error when it would not fit in what the helper passes on.
+static int burrow_report_from(const char *root, const char *name) {
+    if (!valid_report_name(name)) {
+        usage_error("A crash report name has characters burrowctl does not take.");
+    }
+    const char *const arguments[] = { "burrowctl", "report", name, NULL };
+    char *output = NULL;
+    size_t length = 0;
+    int status = run_collect_within(root, burrowctl, arguments, 30, &output, &length);
+    if (length >= output_limit) {
+        free(output);
+        failure("The crash report is too large to share from here.");
+    }
+    printf("{\"status\":%d,\"output\":", status);
+    print_json_string(output ? output : "", length);
+    puts("}");
+    free(output);
+    return 0;
+}
+
+static int burrow_report(const char *name) {
+    char root[PATH_MAX];
+    require_root(root);
+    return burrow_report_from(root, name);
+}
+
 int main(int argc, char **argv) {
     // Nothing from the caller's environment, and a known file mode mask.
     static char *clean[] = { "PATH=/usr/bin:/bin:/usr/sbin:/sbin", NULL };
@@ -2719,11 +2757,14 @@ int main(int argc, char **argv) {
     if (argc == 2 && strcmp(argv[1], "burrow-clear-crashes") == 0) {
         return burrow_clear_crashes();
     }
+    if (argc == 3 && strcmp(argv[1], "burrow-report") == 0) {
+        return burrow_report(argv[2]);
+    }
     fputs("usage: codling-helper check | audit | configure-pending | update-lists | pins | simulate OPERATION... |\n"
           "       apply [--trust-unsigned] [--allow-removals] OPERATION... |\n"
           "       download [--trust-unsigned] [--allow-removals] OPERATION... | respring | backup PACKAGE... |\n"
           "       add-source URI | remove-source URI | take-purchase PACKAGE VERSION | take-file TOKEN |\n"
           "       burrow-state | burrow-tweak on|off TWEAK [PROCESS] | burrow-loader burrow|ellekit | burrow-resume |\n"
-          "       burrow-clear-crashes\n", stderr);
+          "       burrow-clear-crashes | burrow-report NAME\n", stderr);
     return 64;
 }

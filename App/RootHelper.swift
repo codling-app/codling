@@ -240,6 +240,12 @@ enum RootHelper {
         run(["burrow-clear-crashes"], timeoutMilliseconds: 30_000).flatMap { decode(CommandResult.self, from: $0) }
     }
 
+    /// The whole crash report Burrow's crash log keeps under this name, as
+    /// burrowctl json names it, for the user to share.
+    static func burrowReport(_ name: String) -> Result<CommandResult, Failure> {
+        run(["burrow-report", name], timeoutMilliseconds: 45_000).flatMap { decode(CommandResult.self, from: $0) }
+    }
+
     /// Turns every tweak back on after the guard of a Burrow that replaces
     /// ElleKit turned them all off.
     static func burrowResume() -> Result<CommandResult, Failure> {

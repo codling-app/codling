@@ -121,6 +121,52 @@ final class BurrowModel: ObservableObject {
         await load()
     }
 
+    /// Copies of the whole crash reports Burrow keeps under these names, as
+    /// files to share, in order. Says why when none could be had.
+    func reportFiles(_ names: [String], origin: String) async -> [URL] {
+        guard working == nil else {
+            return []
+        }
+        working = "Gathering the crash reports"
+        let (files, problem) = await Task.detached(priority: .userInitiated) { () -> ([URL], String?) in
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("Burrow Crash Reports", isDirectory: true)
+            try? FileManager.default.removeItem(at: directory)
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            } catch {
+                return ([], error.localizedDescription)
+            }
+            var files: [URL] = []
+            var problem: String?
+            for name in names {
+                switch RootHelper.burrowReport(name) {
+                case .failure(let failure):
+                    problem = failure.message
+                case .success(let command) where command.status != 0:
+                    problem = command.output.hasPrefix("usage:")
+                        ? "This version of Burrow cannot hand over its crash reports. Update Burrow to share them here."
+                        : command.output.trimmingCharacters(in: .whitespacesAndNewlines)
+                case .success(let command):
+                    let file = directory.appendingPathComponent(name)
+                    do {
+                        try Data(command.output.utf8).write(to: file, options: .atomic)
+                        files.append(file)
+                    } catch {
+                        problem = error.localizedDescription
+                    }
+                }
+            }
+            return (files, problem)
+        }.value
+        working = nil
+        if files.isEmpty {
+            outcome = Outcome(origin: origin, title: "The Crash Reports Could Not Be Shared",
+                              message: problem ?? "Burrow kept no report of these crashes.", offersRespring: false)
+        }
+        return files
+    }
+
     func setTweak(_ tweak: String, on: Bool, in process: String, origin: String) async {
         await setTweaks([tweak], on: on, in: process, origin: origin)
     }
