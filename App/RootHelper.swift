@@ -96,6 +96,12 @@ enum RootHelper {
         run(["update-lists"], timeoutMilliseconds: 600_000).flatMap { decode(CommandResult.self, from: $0) }
     }
 
+    /// apt-get update of these sources only (AptListsFreshness.canReadAlone
+    /// addresses): apt keeps every other source's lists as they are.
+    static func updateLists(only uris: [String]) -> Result<CommandResult, Failure> {
+        run(["update-lists"] + uris, timeoutMilliseconds: 600_000).flatMap { decode(CommandResult.self, from: $0) }
+    }
+
     /// apt-cache policy: the priority apt gives each source and the
     /// versions pinned for packages (AptPins). Changes nothing.
     static func pins() -> Result<CommandResult, Failure> {

@@ -18,7 +18,7 @@
 //                          up packages that were unpacked or left half
 //                          configured, keeping changed configuration files,
 //                          and prints its status and output as JSON.
-//   codling-helper update-lists
+//   codling-helper update-lists [URI...]
 //                          runs apt-get update, so that apt knows the
 //                          packages Codling shows. Sources that are not
 //                          signed are read too, as other package managers
@@ -27,7 +27,13 @@
 //                          minutes: a server that stalls must not keep
 //                          apt's lock. Then it leaves the entries apt
 //                          cannot read out of apt's lists (clean_lists),
-//                          and says which lists it changed.
+//                          and says which lists it changed. With addresses,
+//                          apt reads only the sources at them, from a copy
+//                          of apt's sources files that holds only their
+//                          entries, and keeps every other source's lists as
+//                          they are: a refresh that found one source
+//                          changed does not wait for all of them. apt checks
+//                          their signatures as always.
 //   codling-helper pins
 //                          runs apt-cache policy, which prints the priority
 //                          apt gives each source and the packages pinned to
@@ -1649,12 +1655,17 @@ static void fill_lists(const char *root, const char *lists, char *note, size_t n
     close(directory);
 }
 
-static int update_lists(void) {
-    char root[PATH_MAX];
-    require_root(root);
-    const char *const apt[] = { "apt-get", "update", "-q", "-o", "Acquire::AllowInsecureRepositories=true",
-                                "-o", "Acquire::http::Timeout=" apt_timeout, "-o", "Acquire::https::Timeout=" apt_timeout,
-                                NULL };
+// Runs apt-get update with these options too (extra, NULL-terminated), and
+// prints its status and output, with the notes of clean_lists and
+// fill_lists.
+static int update_lists_with(const char *root, const char *const *extra) {
+    const char *apt[24] = { "apt-get", "update", "-q", "-o", "Acquire::AllowInsecureRepositories=true",
+                            "-o", "Acquire::http::Timeout=" apt_timeout, "-o", "Acquire::https::Timeout=" apt_timeout };
+    size_t used = 9;
+    for (size_t i = 0; extra && extra[i] && used < sizeof apt / sizeof *apt - 1; i++) {
+        apt[used++] = extra[i];
+    }
+    apt[used] = NULL;
     char *output = NULL;
     size_t length = 0;
     int status = run_collect_within(root, "/usr/bin/apt-get", apt, update_time_limit, &output, &length);
@@ -1678,6 +1689,12 @@ static int update_lists(void) {
     free(output);
     putchar('\n');
     return 0;
+}
+
+static int update_lists(void) {
+    char root[PATH_MAX];
+    require_root(root);
+    return update_lists_with(root, NULL);
 }
 
 static int pins(void) {
@@ -2530,6 +2547,235 @@ static int remove_from_file(const char *path, const char *uri, int delete_when_e
     return failed ? -1 : dropped;
 }
 
+// The address of a one-line sources file's "deb" or "deb-src" line, or 0
+// when the line is neither.
+static int line_uri(const char *line, const char *line_end, const char **uri, size_t *uri_length) {
+    const char *c = line;
+    while (c < line_end && (*c == ' ' || *c == '\t')) {
+        c++;
+    }
+    size_t rest = (size_t)(line_end - c);
+    size_t type = rest >= 4 && strncmp(c, "deb ", 4) == 0 ? 4 : rest >= 8 && strncmp(c, "deb-src ", 8) == 0 ? 8 : 0;
+    if (!type) {
+        return 0;
+    }
+    c += type;
+    while (c < line_end && (*c == ' ' || *c == '\t')) {
+        c++;
+    }
+    if (c < line_end && *c == '[') {
+        const char *close = memchr(c, ']', (size_t)(line_end - c));
+        c = close ? close + 1 : line_end;
+        while (c < line_end && (*c == ' ' || *c == '\t')) {
+            c++;
+        }
+    }
+    const char *token_end = c;
+    while (token_end < line_end && *token_end != ' ' && *token_end != '\t') {
+        token_end++;
+    }
+    *uri = c;
+    *uri_length = (size_t)(token_end - c);
+    return token_end > c;
+}
+
+static int names_any(const char *token, size_t size, char *const *uris, int count) {
+    for (int i = 0; i < count; i++) {
+        if (same_uri(token, size, uris[i])) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// Copies into out the entries of a sources file that name one of uris: a
+// deb822 file's stanzas whose URIs line names one, whole, or a one-line
+// file's "deb" and "deb-src" lines. Returns how many entries were kept.
+static int select_entries(const char *text, size_t length, int deb822, char *const *uris, int count, char *out,
+                          size_t *out_length) {
+    int kept = 0;
+    *out_length = 0;
+    const char *end = text + length;
+    if (!deb822) {
+        for (const char *line = text; line < end;) {
+            const char *next = memchr(line, '\n', (size_t)(end - line));
+            const char *line_end = next ? next : end;
+            const char *uri;
+            size_t uri_length;
+            if (line_uri(line, line_end, &uri, &uri_length) && names_any(uri, uri_length, uris, count)) {
+                put(out, out_length, line, (size_t)(line_end - line));
+                put(out, out_length, "\n", 1);
+                kept++;
+            }
+            line = next ? next + 1 : end;
+        }
+        return kept;
+    }
+    const char *position = text;
+    while (position < end) {
+        while (position < end && *position == '\n') {
+            position++;
+        }
+        if (position >= end) {
+            break;
+        }
+        const char *stanza_end = position;
+        while (stanza_end < end && !(stanza_end[0] == '\n' && (stanza_end + 1 == end || stanza_end[1] == '\n'))) {
+            stanza_end++;
+        }
+        int named = 0;
+        for (const char *line = position; line < stanza_end && !named;) {
+            const char *next = memchr(line, '\n', (size_t)(stanza_end - line));
+            const char *line_end = next ? next : stanza_end;
+            if (line_end - line >= 5 && strncasecmp(line, "URIs:", 5) == 0) {
+                for (const char *token = line + 5; token < line_end && !named;) {
+                    while (token < line_end && (*token == ' ' || *token == '\t')) {
+                        token++;
+                    }
+                    const char *token_end = token;
+                    while (token_end < line_end && *token_end != ' ' && *token_end != '\t') {
+                        token_end++;
+                    }
+                    named = token_end > token && names_any(token, (size_t)(token_end - token), uris, count);
+                    token = token_end;
+                }
+            }
+            line = next ? next + 1 : stanza_end;
+        }
+        if (named) {
+            put(out, out_length, position, (size_t)(stanza_end - position));
+            put(out, out_length, "\n\n", 2);
+            kept++;
+        }
+        position = stanza_end;
+    }
+    return kept;
+}
+
+// Writes the entries of the sources file at path that name one of uris to
+// copy, a new file. Returns how many entries it holds, or -1.
+static int copy_entries(const char *path, const char *copy, int deb822, char *const *uris, int count) {
+    // apt follows links in its sources folder, where only root writes.
+    struct stat info;
+    if (stat(path, &info) != 0 || !S_ISREG(info.st_mode)) {
+        return 0;
+    }
+    size_t length = 0;
+    char *text = read_codling_sources(path, &length);
+    // A stanza gains at most two line breaks.
+    char *out = text && length < output_limit ? malloc(length * 2 + 64) : NULL;
+    if (!text || !out) {
+        free(text);
+        return -1;
+    }
+    size_t out_length = 0;
+    int kept = select_entries(text, length, deb822, uris, count, out, &out_length);
+    int result = kept;
+    if (kept > 0) {
+        int fd = open(copy, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
+        if (fd < 0 || write(fd, out, out_length) != (ssize_t)out_length || close(fd) != 0) {
+            result = -1;
+        }
+    }
+    free(text);
+    free(out);
+    return result;
+}
+
+// Removes the copy of apt's sources files made for update-lists.
+static void remove_copy(const char *directory) {
+    char parts[PATH_MAX];
+    snprintf(parts, sizeof parts, "%s/parts", directory);
+    DIR *listing = opendir(parts);
+    if (listing) {
+        struct dirent *entry;
+        while ((entry = readdir(listing))) {
+            if (entry->d_name[0] != '.') {
+                char path[PATH_MAX];
+                if (snprintf(path, sizeof path, "%s/%s", parts, entry->d_name) < (int)sizeof path) {
+                    unlink(path);
+                }
+            }
+        }
+        closedir(listing);
+    }
+    rmdir(parts);
+    char list[PATH_MAX];
+    snprintf(list, sizeof list, "%s/sources.list", directory);
+    unlink(list);
+    rmdir(directory);
+}
+
+// update-lists with addresses: apt reads only the sources at them.
+static int update_lists_only(int count, char **uris) {
+    char root[PATH_MAX];
+    require_root(root);
+    if (count > operation_limit) {
+        usage_error("Too many sources at once.");
+    }
+    for (int i = 0; i < count; i++) {
+        if (!valid_existing_uri(uris[i])) {
+            usage_error("A source address must be an http or https address without spaces or quotes.");
+        }
+    }
+    // The copy, beside apt's own state, where only root writes.
+    char directory[PATH_MAX];
+    if (snprintf(directory, sizeof directory, "%s/var/lib/apt/codling-sources.XXXXXX", root) >= (int)sizeof directory ||
+        !mkdtemp(directory)) {
+        failure("Codling could not make a copy of apt's sources.");
+    }
+    char parts[PATH_MAX], list[PATH_MAX], path[PATH_MAX], copy[PATH_MAX];
+    snprintf(parts, sizeof parts, "%s/parts", directory);
+    snprintf(list, sizeof list, "%s/sources.list", directory);
+    int kept = 0, failed = mkdir(parts, 0755) != 0;
+    if (!failed && snprintf(path, sizeof path, "%s/etc/apt/sources.list", root) < (int)sizeof path) {
+        int found = copy_entries(path, list, 0, uris, count);
+        failed = found < 0;
+        kept += found > 0 ? found : 0;
+    }
+    char sources_dir[PATH_MAX];
+    snprintf(sources_dir, sizeof sources_dir, "%s/etc/apt/sources.list.d", root);
+    DIR *listing = failed ? NULL : opendir(sources_dir);
+    if (listing) {
+        struct dirent *entry;
+        while (!failed && (entry = readdir(listing))) {
+            size_t size = strlen(entry->d_name);
+            int deb822 = size > 8 && strcmp(entry->d_name + size - 8, ".sources") == 0;
+            int one_line = size > 5 && strcmp(entry->d_name + size - 5, ".list") == 0;
+            if (entry->d_name[0] == '.' || (!deb822 && !one_line)) {
+                continue;
+            }
+            if (snprintf(path, sizeof path, "%s/%s", sources_dir, entry->d_name) >= (int)sizeof path ||
+                snprintf(copy, sizeof copy, "%s/%s", parts, entry->d_name) >= (int)sizeof copy) {
+                continue;
+            }
+            int found = copy_entries(path, copy, deb822, uris, count);
+            failed = found < 0;
+            kept += found > 0 ? found : 0;
+        }
+        closedir(listing);
+    }
+    if (failed) {
+        remove_copy(directory);
+        failure("Codling could not make a copy of apt's sources.");
+    }
+    if (kept == 0) {
+        // The sources were removed since: apt has nothing to read.
+        remove_copy(directory);
+        puts("{\"status\":0,\"output\":\"codling-helper: apt reads no source at these addresses.\\n\"}");
+        return 0;
+    }
+    // apt reads the copy, which may lack sources.list, and keeps the lists
+    // of the sources it does not read.
+    char list_option[PATH_MAX + 32], parts_option[PATH_MAX + 32];
+    snprintf(list_option, sizeof list_option, "Dir::Etc::sourcelist=%s", list);
+    snprintf(parts_option, sizeof parts_option, "Dir::Etc::sourceparts=%s", parts);
+    const char *const extra[] = { "-o", list_option, "-o", parts_option, "-o", "APT::Get::List-Cleanup=0", NULL };
+    int result = update_lists_with(root, extra);
+    remove_copy(directory);
+    return result;
+}
+
 static int remove_source(const char *uri) {
     char root[PATH_MAX];
     require_root(root);
@@ -2724,6 +2970,9 @@ int main(int argc, char **argv) {
     }
     if (argc == 2 && strcmp(argv[1], "update-lists") == 0) {
         return update_lists();
+    }
+    if (argc > 2 && strcmp(argv[1], "update-lists") == 0) {
+        return update_lists_only(argc - 2, argv + 2);
     }
     if (argc == 2 && strcmp(argv[1], "pins") == 0) {
         return pins();

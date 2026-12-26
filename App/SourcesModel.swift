@@ -42,6 +42,11 @@ final class SourcesModel: ObservableObject {
     @Published private(set) var lastRefresh: (date: Date, seconds: Double, packages: Int)?
     /// Goes up after every refresh, so that lists read the index again.
     @Published private(set) var indexGeneration = 0
+    /// For apt's lists (takeListChanges): the sources whose package indexes
+    /// changed, or that could not be refreshed, and when the last refresh of
+    /// every source began.
+    private var rereadForApt: Set<String> = []
+    private var checkedAllAt: Date?
 
     private let environment: RuntimeEnvironment
     private var refresher: SourceRefresher?
@@ -239,6 +244,7 @@ final class SourcesModel: ObservableObject {
         for index in rows.indices {
             rows[index].stored = try? await store.source(id: rows[index].id)
         }
+        checkedAllAt = started
         let packages = (try? await store.packageCount()) ?? 0
         lastRefresh = (Date(), Date().timeIntervalSince(started), packages)
         UserDefaults.standard.set(Date(), forKey: Self.refreshedAtKey)
@@ -419,7 +425,25 @@ final class SourcesModel: ObservableObject {
         if let index = rows.firstIndex(where: { $0.id == id }) {
             rows[index].outcome = outcome
             rows[index].activity = .idle
+            switch outcome.state {
+            case .updated, .failed:
+                rereadForApt.insert(rows[index].source.uri)
+            case .unchanged:
+                break
+            }
         }
+    }
+
+    /// What apt's lists must follow since this was last asked: the sources
+    /// apt should read again, as their package indexes changed or they could
+    /// not be refreshed, and when a refresh of every source began, after
+    /// which the others' lists match their servers (nil when there was none).
+    func takeListChanges() -> (reread: Set<String>, checkedAt: Date?) {
+        defer {
+            rereadForApt = []
+            checkedAllAt = nil
+        }
+        return (rereadForApt, checkedAllAt)
     }
 
     private func setActivity(_ activity: Activity, for id: String) {

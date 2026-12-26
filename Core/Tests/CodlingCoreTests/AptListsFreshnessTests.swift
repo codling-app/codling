@@ -28,6 +28,103 @@ final class AptListsFreshnessTests: XCTestCase {
         XCTAssertFalse(lists.isFresh(now: start, sources: [sources[0]]))
     }
 
+    /// A refresh that finds nothing changed leaves apt nothing to read, and
+    /// the lists count as current from then, even a day later.
+    func testRefreshWithNothingChanged() {
+        var lists = AptListsFreshness()
+        lists.recordUpdate(at: start, sources: sources)
+        let later = start.addingTimeInterval(AptListsFreshness.window * 2)
+        XCTAssertFalse(lists.isFresh(now: later, sources: sources))
+        XCTAssertNil(lists.toRead(now: later, sources: sources))
+        XCTAssertEqual(lists.refreshed(all: sources.reversed(), reread: [], at: later), [])
+        XCTAssertTrue(lists.isFresh(now: later, sources: sources))
+        XCTAssertEqual(lists.toRead(now: later, sources: sources), [])
+    }
+
+    /// Only the sources whose Release file changed are read again, even when
+    /// apt last read its lists days ago; the lists are current once apt has
+    /// read them.
+    func testOnlyChangedSourcesAreRead() {
+        var lists = AptListsFreshness()
+        lists.recordUpdate(at: start, sources: sources)
+        let later = start.addingTimeInterval(AptListsFreshness.window * 3)
+        XCTAssertEqual(lists.refreshed(all: sources, reread: ["https://havoc.app/"], at: later), ["https://havoc.app/"])
+        XCTAssertFalse(lists.isFresh(now: later, sources: sources))
+        XCTAssertEqual(lists.toRead(now: later, sources: sources), ["https://havoc.app/"])
+        // Another refresh finds nothing new: Havoc is still to be read.
+        XCTAssertEqual(lists.refreshed(all: sources, reread: [], at: later), ["https://havoc.app/"])
+        lists.readAgain(["https://havoc.app/"], all: sources)
+        XCTAssertEqual(lists.pending, [])
+        XCTAssertTrue(lists.isFresh(now: later, sources: sources))
+    }
+
+    /// A source apt has not read is read; one removed is dropped; one that
+    /// Codling could not reach is read too.
+    func testAddedRemovedAndUnreachableSources() {
+        var lists = AptListsFreshness()
+        lists.recordUpdate(at: start, sources: sources)
+        let added = sources + ["https://repo.nexusjb.com/"]
+        XCTAssertFalse(lists.isFresh(now: start, sources: added))
+        XCTAssertEqual(lists.toRead(now: start, sources: added), ["https://repo.nexusjb.com/"])
+        XCTAssertEqual(lists.refreshed(all: added, reread: [], at: start), ["https://repo.nexusjb.com/"])
+        // Removed again before apt read it.
+        XCTAssertEqual(lists.refreshed(all: sources, reread: [], at: start), [])
+        XCTAssertTrue(lists.isFresh(now: start, sources: sources))
+        XCTAssertEqual(lists.refreshed(all: sources, reread: ["https://havoc.app/"], at: start), ["https://havoc.app/"])
+        // A full update reads everything.
+        lists.recordUpdate(at: start, sources: sources)
+        XCTAssertTrue(lists.isFresh(now: start, sources: sources))
+    }
+
+    /// A review that finds a source apt has not read reads it alone.
+    func testReviewReadsANewSource() {
+        var lists = AptListsFreshness()
+        lists.recordUpdate(at: start, sources: sources)
+        let added = sources + ["https://repo.nexusjb.com/"]
+        lists.readAgain(["https://repo.nexusjb.com/"], all: added)
+        XCTAssertTrue(lists.isFresh(now: start, sources: added))
+    }
+
+    /// One source refreshed on its own: it is read, and the lists are no
+    /// more recent than before.
+    func testOneSourceRefreshed() {
+        var lists = AptListsFreshness()
+        lists.recordUpdate(at: start, sources: sources)
+        let later = start.addingTimeInterval(AptListsFreshness.window - 60)
+        lists.changed(["https://havoc.app/", "https://gone.example/"], all: sources)
+        XCTAssertEqual(lists.pending, ["https://havoc.app/"])
+        XCTAssertEqual(lists.toRead(now: later, sources: sources), ["https://havoc.app/"])
+        lists.readAgain(["https://havoc.app/"], all: sources)
+        XCTAssertTrue(lists.isFresh(now: later, sources: sources))
+        XCTAssertFalse(lists.isFresh(now: later.addingTimeInterval(120), sources: sources))
+    }
+
+    /// Never read: every source is pending, and nothing counts as current.
+    func testFirstRefresh() {
+        var lists = AptListsFreshness()
+        XCTAssertNil(lists.toRead(now: start, sources: sources))
+        XCTAssertEqual(lists.refreshed(all: sources, reread: [], at: start), Set(sources))
+        XCTAssertFalse(lists.isFresh(now: start, sources: sources))
+        lists.readAgain(Set(sources), all: sources)
+        XCTAssertTrue(lists.isFresh(now: start, sources: sources))
+    }
+
+    /// The state outlives Codling.
+    func testRestored() {
+        let restored = AptListsFreshness(updatedAt: start, sources: sources, pending: ["https://havoc.app/"])
+        XCTAssertFalse(restored.isFresh(now: start, sources: sources))
+        XCTAssertEqual(restored.toRead(now: start, sources: sources), ["https://havoc.app/"])
+    }
+
+    func testCanReadAlone() {
+        XCTAssertTrue(AptListsFreshness.canReadAlone("https://repo.chariz.com/"))
+        XCTAssertTrue(AptListsFreshness.canReadAlone("http://apt.thebigboss.org/repofiles/cydia/"))
+        for uri in ["", "file:/var/jb/local/", "ftp://example.com/", "https://a b/", "https://a\"b/", "https://a'b/",
+                    "https://a\\b/", "https://é.com/", "https://" + String(repeating: "a", count: 510)] {
+            XCTAssertFalse(AptListsFreshness.canReadAlone(uri), uri)
+        }
+    }
+
     func testInvalidate() {
         var lists = AptListsFreshness()
         lists.recordUpdate(at: start, sources: sources)

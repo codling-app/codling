@@ -310,9 +310,12 @@ struct CodlingApp: App {
                 .accentColor(Palette.text)
                 .task { await installed.load(statusPath: environment.dpkgStatusPath) }
                 // apt's lists follow Codling's sources in the background, so
-                // that a review need not update them first.
+                // that a review need not update them first: apt reads the
+                // sources that changed.
                 .onChange(of: sources.indexGeneration) { _ in
-                    queue.sourcesChanged(sources.rows.map(\.source.uri))
+                    let changes = sources.takeListChanges()
+                    queue.sourcesChanged(sources.rows.map(\.source.uri), reread: changes.reread,
+                                         checkedAt: changes.checkedAt)
                     // A refresh reads sources other apps added.
                     if sourcesReady {
                         Task { await adder.checkSourcesAddedElsewhere() }

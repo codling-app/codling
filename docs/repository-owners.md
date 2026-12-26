@@ -36,6 +36,14 @@ checks it against the SHA256 hash in the Release file apt kept, and gives it
 to apt. Without a SHA256 hash for a compressed copy, apt cannot see your
 packages, and Codling cannot install them.
 
+apt reads your source again only when a refresh finds that the indexes your
+Release file lists have changed, when the refresh could not reach you, or
+when apt has not read your source yet. Every other source keeps the lists
+apt has. So publish a new Release file, with the new checksums, whenever an
+index changes: a source whose Release file stays the same keeps its old
+packages in apt until the user refreshes it on its own, or until apt finds
+them out of date when it installs.
+
 Every request carries:
 
 | Header | Value |
