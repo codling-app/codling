@@ -463,50 +463,6 @@ struct CrashRow: View {
     }
 }
 
-/// Every crash in Burrow's crash log, from See All on the Crash Log card.
-/// Each crash has a card of its own, so that a long log is never one tall
-/// card.
-struct CrashLogPage: View {
-    static let origin = "crash-log"
-    @ObservedObject var model: BurrowModel
-    @EnvironmentObject private var reports: ReportsModel
-    @State private var reviewing: BurrowState.Crash?
-
-    var body: some View {
-        ScrollView {
-            LazyVStack(spacing: 8) {
-                if let state = model.state, !state.allCrashes.isEmpty {
-                    ForEach(state.allCrashes) { crash in
-                        Card(padding: 0) {
-                            CrashRow(model: model, state: state, crash: crash, origin: Self.origin) { reviewing = $0 }
-                        }
-                    }
-                } else {
-                    Card(padding: 14) {
-                        Text("No crashes are logged.")
-                            .foregroundColor(.secondary)
-                    }
-                }
-            }
-            .toolColumn()
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-        }
-        .background(WallBackground())
-        .navigationTitle("Crash Log")
-        .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await model.load() }
-        .sheet(item: $reviewing) { crash in
-            CrashReportSheet(crash: crash, loader: model.state?.loader) { reviewing = nil }
-                .environmentObject(reports)
-                .tint(Palette.text)
-                .accentColor(Palette.text)
-        }
-        .burrowOutcomeAlert(model: model, origin: Self.origin)
-        .overlay(alignment: .bottom) { BurrowWorkingBanner(text: model.working) }
-    }
-}
-
 /// What a crash report holds, before the user sends it.
 struct CrashReportSheet: View {
     let crash: BurrowState.Crash
