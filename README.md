@@ -2,6 +2,8 @@
 
 A modern, open-source package manager for jailbroken iOS.
 
+**Website:** [codling.app](https://codling.app)
+
 > **Status: release candidates.** Version 0.1.0 release candidates run on the
 > devices listed under [Supported jailbreaks](#supported-jailbreaks), and are
 > on the [Releases](https://github.com/codling-app/codling/releases) page.
@@ -14,6 +16,10 @@ jailbroken iPhones and iPads. It is written from scratch in Swift and SwiftUI on
 top of APT and dpkg, and it works hand in hand with
 [Burrow](https://github.com/codling-app/burrow), our open-source tweak injection
 platform.
+
+Burrow and Codling are funded by [Ultra Team](https://x.com/nexusrepo). No
+donations, no ads, no tracking. Ultra Team is committed to maintaining them for
+at least ten years.
 
 ## What Codling is built to do
 
