@@ -4,7 +4,23 @@
   const $ = selector => document.querySelector(selector);
   const cord = $('.cord');
   // Safari on iOS 26 tints its bars once, when the page loads, and does not
-  // follow a changed theme-color. A new meta element makes it look again.
+  // follow a changed theme-color, even a new meta element: on an iPhone or
+  // iPad the page loads again after a switch, where it stands, once the
+  // cord has swung back.
+  const tintsOnLoadOnly = /iP(hone|ad|od)/.test(navigator.platform)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  try {
+    const kept = sessionStorage.getItem('codling.scroll');
+    if (kept !== null) {
+      sessionStorage.removeItem('codling.scroll');
+      if (scrollY === 0) scrollTo(0,Number(kept) || 0);
+    }
+  } catch {}
+  function retint() {
+    if (!tintsOnLoadOnly) return;
+    try { sessionStorage.setItem('codling.scroll',String(scrollY)); } catch {}
+    setTimeout(() => location.reload(),420);
+  }
   function tint(color) {
     const old = $('meta[name=theme-color]');
     if (old.content === color) return;
@@ -20,7 +36,14 @@
   }
   function toggle() {
     appearance(root.dataset.theme === 'dark' ? 'light' : 'dark');
-    try { localStorage.setItem('codling.appearance',root.dataset.theme); } catch {}
+    let kept = false;
+    try {
+      localStorage.setItem('codling.appearance',root.dataset.theme);
+      kept = localStorage.getItem('codling.appearance') === root.dataset.theme;
+    } catch {}
+    // Without storage, as in some private windows, the page would load
+    // again in the other theme.
+    if (kept) retint();
   }
   appearance(root.dataset.theme);
   let start = null, pulled = false;
