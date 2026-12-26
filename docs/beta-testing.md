@@ -68,7 +68,7 @@ there.
 
 ## Reporting
 
-Open a [beta test report](https://github.com/Nexus-jb/codling/issues/new?template=beta-report.yml)
+Open a [beta test report](https://github.com/codling-app/codling/issues/new?template=beta-report.yml)
 on GitHub, or post the same in #reports on Discord. Include:
 
 - your device, iOS version and jailbreak;

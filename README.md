@@ -4,7 +4,7 @@ A modern, open-source package manager for jailbroken iOS.
 
 > **Status: release candidates.** Version 0.1.0 release candidates run on the
 > devices listed under [Supported jailbreaks](#supported-jailbreaks), and are
-> on the [Releases](https://github.com/Nexus-jb/codling/releases) page.
+> on the [Releases](https://github.com/codling-app/codling/releases) page.
 > Version 1.0 will follow a closed and a public beta. To apply for the closed
 > beta, join the [Codling Beta Discord server](https://discord.gg/Q6cNndxacQ)
 > and post in #apply.
@@ -12,7 +12,7 @@ A modern, open-source package manager for jailbroken iOS.
 Codling installs, updates and removes packages from APT repositories on
 jailbroken iPhones and iPads. It is written from scratch in Swift and SwiftUI on
 top of APT and dpkg, and it works hand in hand with
-[Burrow](https://github.com/Nexus-jb/burrow), our open-source tweak injection
+[Burrow](https://github.com/codling-app/burrow), our open-source tweak injection
 platform.
 
 ## What Codling is built to do
@@ -130,8 +130,11 @@ build provenance attestations, so you can check that a package was built from
 this repository:
 
 ```sh
-gh attestation verify com.nexusjb.codling_<version>_iphoneos-arm64.deb --repo Nexus-jb/codling
+gh attestation verify com.nexusjb.codling_<version>_iphoneos-arm64.deb --repo codling-app/codling
 ```
+
+Packages built before the repository moved to codling-app, through
+0.1.0~rc.8, were attested as `--repo Nexus-jb/codling`.
 
 To build locally you need macOS with Xcode and Homebrew:
 

@@ -1,7 +1,7 @@
 # Working on Codling
 
 Codling is an open-source package manager for jailbroken iOS, licensed under
-Apache-2.0. Burrow (github.com/Nexus-jb/burrow) is its tweak injection
+Apache-2.0. Burrow (github.com/codling-app/burrow) is its tweak injection
 platform, and Nexus (nexusjb.com) is the default source.
 
 ## Rules
