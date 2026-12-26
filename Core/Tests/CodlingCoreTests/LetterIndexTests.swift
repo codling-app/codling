@@ -13,9 +13,9 @@ final class LetterIndexTests: XCTestCase {
 
     func testLetterOfAName() {
         let cases: [(String, String)] = [
-            ("Ultra Live Widgets", "U"), ("iCleaner Pro", "I"), ("  nano", "N"), ("Écran", "E"), ("élan", "E"),
-            ("Ｆｕｌｌ ｗｉｄｔｈ", "F"), ("16Player", "#"), ("2048", "#"), ("360虚拟定位", "#"), ("虚拟", "#"),
-            ("Ωmega", "#"), ("ßeta", "#"), ("[beta] Tweak", "#"), ("", "#"), ("   ", "#"), ("😀 Emoji", "#"),
+            ("Ultra Live Widgets", "U"), ("iCleaner Pro", "I"), ("  nano", "N"), ("\u{C9}cran", "E"), ("\u{E9}lan", "E"),
+            ("\u{FF26}\u{FF55}\u{FF4C}\u{FF4C} \u{FF57}\u{FF49}\u{FF44}\u{FF54}\u{FF48}", "F"), ("16Player", "#"), ("2048", "#"), ("360\u{865A}\u{62DF}\u{5B9A}\u{4F4D}", "#"), ("\u{865A}\u{62DF}", "#"),
+            ("\u{3A9}mega", "#"), ("\u{DF}eta", "#"), ("[beta] Tweak", "#"), ("", "#"), ("   ", "#"), ("\u{1F600} Emoji", "#"),
         ]
         for (name, letter) in cases {
             XCTAssertEqual(LetterIndex.letter(of: name), letter, name)
@@ -25,8 +25,8 @@ final class LetterIndexTests: XCTestCase {
     // The screen Kamal marked: digits first, then letters, and names of
     // another script after Z, sorted as Codling sorts names.
     func testSections() {
-        let names = ["16Player", "2048", "360虚拟定位", "3DGlassierTouch", "5Row Pro", "Aerial", "aqua", "Bridge",
-                     "DockX", "Zebra Theme", "虚拟"]
+        let names = ["16Player", "2048", "360\u{865A}\u{62DF}\u{5B9A}\u{4F4D}", "3DGlassierTouch", "5Row Pro", "Aerial", "aqua", "Bridge",
+                     "DockX", "Zebra Theme", "\u{865A}\u{62DF}"]
         let sections = LetterIndex.sections(of: names)
         XCTAssertEqual(sections.map(\.letter), ["#", "A", "B", "D", "Z", "#"])
         XCTAssertEqual(sections[0].range, 0..<5)
@@ -36,7 +36,7 @@ final class LetterIndexTests: XCTestCase {
     }
 
     func testWhereALetterGoes() {
-        let sections = LetterIndex.sections(of: ["2048", "Aerial", "Bridge", "DockX", "Velvet", "虚拟"])
+        let sections = LetterIndex.sections(of: ["2048", "Aerial", "Bridge", "DockX", "Velvet", "\u{865A}\u{62DF}"])
         // A letter the list has: its first section, also for "#".
         XCTAssertEqual(LetterIndex.section(for: "#", in: sections), 0)
         XCTAssertEqual(LetterIndex.section(for: "D", in: sections), 3)
