@@ -309,22 +309,29 @@ struct PackageListView: View {
 
     var body: some View {
         let shown = filtered
-        ScrollView {
-            VStack(spacing: 8) {
-                if !shown.isEmpty {
-                    CardRows(items: shown, dividerInset: 72) { package in
-                        NavigationLink(destination: PackageView(source: source, identifier: package.package, summary: package)) {
-                            CatalogCardRow(package: package, source: source, showSource: false)
+        // Grouped by letter, with the index, while the list is not filtered.
+        let sections = query.isEmpty ? LetterIndex.sections(of: shown.map(\.displayName)) : []
+        let grouped = LetterIndex.worthIndexing(count: shown.count, sections: sections) ? sections : nil
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 8) {
+                    if !shown.isEmpty {
+                        LetterCardRows(items: shown, sections: grouped, dividerInset: 72) { package in
+                            NavigationLink(destination: PackageView(source: source, identifier: package.package, summary: package)) {
+                                CatalogCardRow(package: package, source: source, showSource: false)
+                            }
+                            .buttonStyle(CardRowButtonStyle())
                         }
-                        .buttonStyle(CardRowButtonStyle())
                     }
+                    CardFooter(text: shown.count == packages.count ? "\(packages.count.formatted()) packages"
+                               : "\(shown.count.formatted()) of \(packages.count.formatted()) packages")
                 }
-                CardFooter(text: shown.count == packages.count ? "\(packages.count.formatted()) packages"
-                           : "\(shown.count.formatted()) of \(packages.count.formatted()) packages")
+                .padding(.leading, 16)
+                .padding(.trailing, grouped == nil ? 16 : LetterIndexBar.room)
+                .padding(.vertical, 8)
+                .pageColumn()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .pageColumn()
+            .letterIndex(grouped, proxy: proxy)
         }
         .background(WallBackground())
         .searchable(text: $query, prompt: "Filter by name, author or identifier")
