@@ -466,8 +466,11 @@ struct LetterIndexBar: View {
         "letter-section-\(section)"
     }
     @State private var touched: String?
-    @State private var touchY: CGFloat = 0
     @State private var feedback = UISelectionFeedbackGenerator()
+    /// The group to scroll to once the scroll view is free: a finger
+    /// sliding fast passes several letters while one scroll is laid out, and
+    /// only the last of them is scrolled to.
+    @State private var pending: Int?
 
     var body: some View {
         GeometryReader { proxy in
@@ -484,17 +487,15 @@ struct LetterIndexBar: View {
             }
             .padding(.vertical, 4)
             .padding(.horizontal, 2)
-            .background(
-                Capsule().fill(Color(.systemFill))
-                    .opacity(touched == nil ? 0 : 1)
-            )
             .overlay(alignment: .topLeading) {
-                if let touched {
+                // Beside its letter, so that the index is drawn again only
+                // when the letter changes, not at every move of the finger.
+                if let touched, let row = LetterIndex.letters.firstIndex(of: touched) {
                     Text(touched)
                         .font(.title.weight(.bold))
                         .frame(width: 56, height: 56)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .offset(x: -70, y: min(max(touchY - 28, 0), height - 48))
+                        .offset(x: -70, y: min(max(4 + (CGFloat(row) + 0.5) * step - 28, 0), height - 48))
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -503,8 +504,7 @@ struct LetterIndexBar: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
-                        touchY = value.location.y - 4
-                        select(LetterIndex.letter(at: Double(touchY), height: Double(height)))
+                        select(LetterIndex.letter(at: Double(value.location.y - 4), height: Double(height)))
                     }
                     .onEnded { _ in touched = nil }
             )
@@ -530,8 +530,18 @@ struct LetterIndexBar: View {
         touched = letter
         feedback.selectionChanged()
         feedback.prepare()
-        if let section = LetterIndex.section(for: letter, in: sections) {
-            jump(section)
+        guard let section = LetterIndex.section(for: letter, in: sections) else { return }
+        let scheduled = pending != nil
+        pending = section
+        guard !scheduled else { return }
+        DispatchQueue.main.async {
+            guard let section = pending else { return }
+            pending = nil
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                jump(section)
+            }
         }
     }
 }
