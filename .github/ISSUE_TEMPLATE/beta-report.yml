@@ -7,8 +7,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for testing. The checks are in [docs/beta-testing.md](https://github.com/Nexus-jb/codling/blob/main/docs/beta-testing.md).
-        Never post your UDID, passwords, sign-in codes or payment details. Report a security problem privately, as [SECURITY.md](https://github.com/Nexus-jb/codling/blob/main/SECURITY.md) explains.
+        Thank you for testing. The checks are in [docs/beta-testing.md](https://github.com/codling-app/codling/blob/main/docs/beta-testing.md).
+        Never post your UDID, passwords, sign-in codes or payment details. Report a security problem privately, as [SECURITY.md](https://github.com/codling-app/codling/blob/main/SECURITY.md) explains.
   - type: input
     id: device
     attributes:

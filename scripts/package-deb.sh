@@ -119,7 +119,7 @@ Author: Ultra Team
 Section: Packaging
 Depends: firmware (>= 15.0), uikittools
 Provides: cydia
-Homepage: https://github.com/Nexus-jb/codling
+Homepage: https://github.com/codling-app/codling
 CONTROL
 
   # Refuse chips older than the A12.

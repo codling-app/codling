@@ -28,5 +28,8 @@ Every release package comes with a build provenance attestation. Check it
 before you install a package from anywhere other than an official repository:
 
 ```sh
-gh attestation verify <package>.deb --repo Nexus-jb/codling
+gh attestation verify <package>.deb --repo codling-app/codling
 ```
+
+Packages built before the repository moved to codling-app, through
+0.1.0~rc.8, were attested as `--repo Nexus-jb/codling`.

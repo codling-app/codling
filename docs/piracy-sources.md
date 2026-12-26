@@ -37,7 +37,7 @@ paid work.
 ## Proposing or contesting an entry
 
 Open an issue or a pull request on
-[Nexus-jb/codling](https://github.com/Nexus-jb/codling) with a link to a
+[codling-app/codling](https://github.com/codling-app/codling) with a link to a
 published article, or, to contest an entry, with what has changed. A pull
 request that adds an entry adds its row here too. Entries are reviewed on
 their evidence alone, whoever runs the source.
