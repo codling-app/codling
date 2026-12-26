@@ -488,34 +488,41 @@ struct CategoryPackagesView: View {
     @State private var query = ""
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                if let packages {
-                    let shown = filtered(packages)
-                    let rows = shown.compactMap { package in
-                        sources.info(for: package.source).map { CategoryRow(package: package, info: $0) }
-                    }
-                    if !rows.isEmpty {
-                        CardRows(items: rows, dividerInset: 72) { row in
-                            NavigationLink(destination: PackageView(source: row.info, identifier: row.package.package,
-                                                                    summary: row.package)) {
-                                CatalogCardRow(package: row.package, source: row.info, showSource: true)
+        let shown = packages.map(filtered) ?? []
+        let rows = shown.compactMap { package in
+            sources.info(for: package.source).map { CategoryRow(package: package, info: $0) }
+        }
+        // Grouped by letter, with the index, while the list is not filtered.
+        let sections = query.isEmpty ? LetterIndex.sections(of: rows.map(\.package.displayName)) : []
+        let grouped = LetterIndex.worthIndexing(count: rows.count, sections: sections) ? sections : nil
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 8) {
+                    if let packages {
+                        if !rows.isEmpty {
+                            LetterCardRows(items: rows, sections: grouped, dividerInset: 72) { row in
+                                NavigationLink(destination: PackageView(source: row.info, identifier: row.package.package,
+                                                                        summary: row.package)) {
+                                    CatalogCardRow(package: row.package, source: row.info, showSource: true)
+                                }
+                                .buttonStyle(CardRowButtonStyle())
                             }
-                            .buttonStyle(CardRowButtonStyle())
                         }
+                        CardFooter(text: shown.count == packages.count
+                                   ? "\(packages.count.formatted()) packages from your sources"
+                                   : "\(shown.count.formatted()) of \(packages.count.formatted()) packages")
+                    } else {
+                        ProgressView()
+                            .frame(maxWidth: .infinity)
+                            .padding(32)
                     }
-                    CardFooter(text: shown.count == packages.count
-                               ? "\(packages.count.formatted()) packages from your sources"
-                               : "\(shown.count.formatted()) of \(packages.count.formatted()) packages")
-                } else {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                        .padding(32)
                 }
+                .padding(.leading, 16)
+                .padding(.trailing, grouped == nil ? 16 : LetterIndexBar.room)
+                .padding(.vertical, 8)
+                .pageColumn()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .pageColumn()
+            .letterIndex(grouped, proxy: proxy)
         }
         .background(WallBackground())
         .searchable(text: $query, prompt: "Filter by name, author or identifier")

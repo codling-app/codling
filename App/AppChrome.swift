@@ -401,6 +401,165 @@ struct CardRows<Item: Identifiable, Row: View>: View {
     }
 }
 
+/// Rows grouped under the first letter of their names, as Contacts groups
+/// names: each group a card under its letter. sections: the groups
+/// (LetterIndex.sections); nil for one card, as a short or filtered list is
+/// shown. LetterIndexBar, on the side of the scroll view, jumps to a group.
+struct LetterCardRows<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    let sections: [LetterIndex.Section]?
+    var dividerInset: CGFloat = 70
+    @ViewBuilder let row: (Item) -> Row
+
+    var body: some View {
+        if let sections {
+            // One lazy stack for every group, so that a long list draws only
+            // the rows on screen.
+            LazyVStack(spacing: 0) {
+                ForEach(Array(sections.enumerated()), id: \.offset) { number, section in
+                    LetterHeading(letter: section.letter)
+                        .padding(.top, number == 0 ? 0 : 14)
+                        .padding(.bottom, 6)
+                        .id(LetterIndexBar.anchor(number))
+                    ForEach(section.range, id: \.self) { index in
+                        SlicedRow(first: index == section.range.lowerBound, last: index == section.range.upperBound - 1,
+                                  dividerInset: dividerInset) {
+                            row(items[index])
+                        }
+                    }
+                }
+            }
+        } else {
+            CardRows(items: items, dividerInset: dividerInset, row: row)
+        }
+    }
+}
+
+/// The letter over a group of rows.
+private struct LetterHeading: View {
+    let letter: String
+
+    var body: some View {
+        Text(letter)
+            .font(.subheadline.weight(.bold))
+            .foregroundColor(.secondary)
+            .padding(.leading, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The letters on the side of a long list, "#" and A to Z, as in Contacts:
+/// touching or sliding over a letter scrolls to its group, with a tick of
+/// feedback for each letter, and the letter shows large beside the finger.
+/// A letter the list does not have goes to the next one it has.
+struct LetterIndexBar: View {
+    let sections: [LetterIndex.Section]
+    /// Scrolls to a group, by its position in sections.
+    let jump: (Int) -> Void
+
+    /// How much room the list leaves on its trailing side for the index.
+    static let room: CGFloat = 28
+
+    /// The scroll position of a group's letter in LetterCardRows.
+    static func anchor(_ section: Int) -> String {
+        "letter-section-\(section)"
+    }
+    @State private var touched: String?
+    @State private var feedback = UISelectionFeedbackGenerator()
+    /// The group to scroll to once the scroll view is free: a finger
+    /// sliding fast passes several letters while one scroll is laid out, and
+    /// only the last of them is scrolled to.
+    @State private var pending: Int?
+
+    var body: some View {
+        GeometryReader { proxy in
+            let step = min(15, max(8, (proxy.size.height - 24) / CGFloat(LetterIndex.letters.count)))
+            let height = step * CGFloat(LetterIndex.letters.count)
+            let present = Set(sections.map(\.letter))
+            VStack(spacing: 0) {
+                ForEach(LetterIndex.letters, id: \.self) { letter in
+                    Text(letter)
+                        .font(.system(size: min(11, step - 1), weight: .semibold)) // fixed: index letters fit the step
+                        .foregroundColor(present.contains(letter) ? .primary : .secondary.opacity(0.45))
+                        .frame(width: 22, height: step)
+                }
+            }
+            .padding(.vertical, 4)
+            .padding(.horizontal, 2)
+            .overlay(alignment: .topLeading) {
+                // Beside its letter, so that the index is drawn again only
+                // when the letter changes, not at every move of the finger.
+                if let touched, let row = LetterIndex.letters.firstIndex(of: touched) {
+                    Text(touched)
+                        .font(.title.weight(.bold))
+                        .frame(width: 56, height: 56)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .offset(x: -70, y: min(max(4 + (CGFloat(row) + 0.5) * step - 28, 0), height - 48))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        select(LetterIndex.letter(at: Double(value.location.y - 4), height: Double(height)))
+                    }
+                    .onEnded { _ in touched = nil }
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Section index")
+            .accessibilityValue(touched ?? sections.first?.letter ?? "")
+            .accessibilityAdjustableAction { direction in
+                let letters = sections.map(\.letter)
+                let current = touched.flatMap { letters.firstIndex(of: $0) } ?? 0
+                let next = direction == .increment ? min(current + 1, letters.count - 1) : max(current - 1, 0)
+                guard letters.indices.contains(next) else { return }
+                touched = letters[next]
+                jump(next)
+            }
+        }
+        .frame(width: 80)
+        .padding(.trailing, 2)
+    }
+
+    private func select(_ letter: String) {
+        guard letter != touched else { return }
+        touched = letter
+        feedback.selectionChanged()
+        feedback.prepare()
+        guard let section = LetterIndex.section(for: letter, in: sections) else { return }
+        let scheduled = pending != nil
+        pending = section
+        guard !scheduled else { return }
+        DispatchQueue.main.async {
+            guard let section = pending else { return }
+            pending = nil
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                jump(section)
+            }
+        }
+    }
+}
+
+extension View {
+    /// The letter index on the trailing side of a scroll view whose rows are
+    /// grouped by LetterCardRows; none when sections is nil.
+    func letterIndex(_ sections: [LetterIndex.Section]?, proxy: ScrollViewProxy) -> some View {
+        overlay(alignment: .trailing) {
+            if let sections {
+                LetterIndexBar(sections: sections) { number in
+                    proxy.scrollTo(LetterIndexBar.anchor(number), anchor: .top)
+                }
+            }
+        }
+    }
+}
+
 /// A row of a long card: its share of the card behind it, the line above
 /// it, and rounded outer corners on the first and last rows.
 private struct SlicedRow<Content: View>: View {
