@@ -3,37 +3,110 @@
 import Foundation
 
 /// Whether apt's lists are recent enough for a review to use them as they
-/// are, so that installing does not wait for apt-get update; and which
-/// answers from apt say that they are out of date after all.
+/// are, so that installing does not wait for apt-get update; which sources
+/// apt must read again; and which answers from apt say that its lists are
+/// out of date after all.
 ///
-/// Codling brings apt's lists up to date in the background whenever it
-/// refreshes, adds or removes sources. A review uses them as they are, and
-/// reads them again first only when they are older than `window` or the
-/// sources are not the same. Otherwise it reads them again only when apt's
-/// answer shows that they are out of date: apt does not know a package, would
-/// change nothing, installs an older version than Codling's index offers, or
-/// cannot download a file.
+/// Every refresh checks each source's Release file, so after one Codling
+/// knows which sources changed. apt reads only those again (`pending`), with
+/// the sources it has not read yet and those Codling could not reach, in the
+/// background, and keeps every other source's lists: a refresh that finds
+/// nothing changed leaves apt nothing to read. A review uses apt's lists as
+/// they are when none is pending, and reads them first only when one is, when
+/// no refresh checked them within `window`, or when the sources are not the
+/// same. Otherwise it reads them again only when apt's answer shows that they
+/// are out of date: apt does not know a package, would change nothing,
+/// installs an older version than Codling's index offers, or cannot download
+/// a file.
 public struct AptListsFreshness: Equatable {
     public static let window: TimeInterval = 24 * 60 * 60
 
-    /// When apt-get update last finished, and the sources it read.
+    /// When apt's lists last matched every source that is not pending, and
+    /// the sources they were checked against.
     public private(set) var updatedAt: Date?
     public private(set) var sources: [String] = []
+    /// The sources apt must read again: their Release file changed since apt
+    /// read them, apt has not read them yet, or Codling could not reach them.
+    public private(set) var pending: Set<String> = []
 
     public init() {}
 
-    /// sources: the addresses apt read, in any order.
+    public init(updatedAt: Date?, sources: [String], pending: Set<String>) {
+        self.updatedAt = updatedAt
+        self.sources = sources.sorted()
+        self.pending = pending
+    }
+
+    /// apt read every source (sources, in any order), so none is pending.
     public mutating func recordUpdate(at date: Date, sources: [String]) {
         updatedAt = date
         self.sources = sources.sorted()
+        pending = []
+    }
+
+    /// Codling refreshed all its sources (in any order) at date; reread are
+    /// the ones whose Release file changed and the ones it could not reach.
+    /// They become pending, with the sources apt has not read; a source no
+    /// longer there is dropped. Every other source's lists match its server
+    /// as of date. Returns the sources apt must read.
+    @discardableResult
+    public mutating func refreshed(all: [String], reread: Set<String>, at date: Date) -> Set<String> {
+        let current = Set(all)
+        let unread = updatedAt == nil ? current : current.subtracting(sources)
+        pending = pending.union(reread).union(unread).intersection(current)
+        updatedAt = date
+        sources = all.sorted()
+        return pending
+    }
+
+    /// Codling refreshed only some sources (as when one was added or
+    /// refreshed on its own), out of all: reread, the ones whose package
+    /// indexes changed or that it could not reach, become pending. The
+    /// others' lists are no more recent than before.
+    public mutating func changed(_ reread: Set<String>, all: [String]) {
+        pending = pending.union(reread).intersection(Set(all))
+    }
+
+    /// What apt must read before a review can use its lists, for these
+    /// sources (in any order): nil for every source, as when no refresh
+    /// checked them within the window; otherwise the pending ones and the
+    /// ones apt has not read, which may be none.
+    public func toRead(now: Date, sources all: [String]) -> Set<String>? {
+        guard let updatedAt else { return nil }
+        let age = now.timeIntervalSince(updatedAt)
+        guard age >= 0 && age < Self.window else { return nil }
+        let current = Set(all)
+        return pending.union(current.subtracting(sources)).intersection(current)
+    }
+
+    /// apt read these sources again (read), out of all the sources: they are
+    /// no longer pending. Once none is, and apt has read every source, the
+    /// lists match the sources.
+    public mutating func readAgain(_ read: Set<String>, all: [String]) {
+        let current = Set(all)
+        pending = pending.subtracting(read).intersection(current)
+        sources = Set(sources).union(read).intersection(current).sorted()
+    }
+
+    /// Whether the helper can name this source to apt-get update on its own
+    /// (`codling-helper update-lists URI...`): an http or https address of
+    /// printable characters without spaces, quotes or backslashes. apt reads
+    /// every source when one cannot be named.
+    public static func canReadAlone(_ uri: String) -> Bool {
+        guard !uri.isEmpty, uri.utf8.count <= 512, uri.hasPrefix("https://") || uri.hasPrefix("http://") else {
+            return false
+        }
+        return uri.utf8.allSatisfy { $0 > 0x20 && $0 <= 0x7E && $0 != 0x22 && $0 != 0x27 && $0 != 0x5C }
     }
 
     public mutating func invalidate() {
         updatedAt = nil
     }
 
+    /// Whether apt's lists match the sources (in any order): read recently,
+    /// from the same sources, with none pending.
     public func isFresh(now: Date, sources: [String]) -> Bool {
-        guard let updatedAt else { return false }
+        guard let updatedAt, pending.isEmpty else { return false }
         let age = now.timeIntervalSince(updatedAt)
         return age >= 0 && age < Self.window && self.sources == sources.sorted()
     }

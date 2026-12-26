@@ -79,6 +79,9 @@ jobs:
       - name: Test that apt installs the version Codling names
         run: sh scripts/test-exact-versions.sh
 
+      - name: Test that apt reads only the sources Codling names
+        run: sh scripts/test-update-lists.sh
+
   website:
     name: Website
     runs-on: ubuntu-latest

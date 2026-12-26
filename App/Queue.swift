@@ -146,15 +146,30 @@ final class QueueModel: ObservableObject {
     private var reviewedGeneration = 0
     private static let listsUpdatedKey = "AptListsUpdatedAt"
     private static let listsSourcesKey = "AptListsSources"
+    private static let listsPendingKey = "AptListsPending"
 
     init() {
         // apt's lists outlive Codling: a review soon after it opens again
-        // can use them as they are.
+        // can use them as they are, and the sources apt has still to read
+        // are read. Without the sources still to read, as Codling kept them
+        // before it read only some sources, apt reads every source once.
         let defaults = UserDefaults.standard
         if let date = defaults.object(forKey: Self.listsUpdatedKey) as? Date,
-           let sources = defaults.stringArray(forKey: Self.listsSourcesKey) {
-            lists.recordUpdate(at: date, sources: sources)
+           let sources = defaults.stringArray(forKey: Self.listsSourcesKey),
+           let pending = defaults.stringArray(forKey: Self.listsPendingKey) {
+            lists = AptListsFreshness(updatedAt: date, sources: sources, pending: Set(pending))
         }
+    }
+
+    private func saveLists() {
+        let defaults = UserDefaults.standard
+        if let date = lists.updatedAt {
+            defaults.set(date, forKey: Self.listsUpdatedKey)
+        } else {
+            defaults.removeObject(forKey: Self.listsUpdatedKey)
+        }
+        defaults.set(lists.sources, forKey: Self.listsSourcesKey)
+        defaults.set(lists.pending.sorted(), forKey: Self.listsPendingKey)
     }
 
     var lastChange: ChangeRecord? { history.last }
@@ -260,10 +275,26 @@ final class QueueModel: ObservableObject {
         sourceAddresses = addresses.sorted()
     }
 
-    /// Codling refreshed, added or removed sources: apt's lists are brought
-    /// up to date in the background, so that a review need not wait.
-    func sourcesChanged(_ addresses: [String]) {
+    /// Codling refreshed, added or removed sources: apt reads, in the
+    /// background, the sources whose package indexes changed (reread, with
+    /// those Codling could not reach) and the ones it has not read, so that a
+    /// review need not wait. checkedAt: when a refresh of every source began,
+    /// after which every other source's lists match its server; nil when
+    /// only some were refreshed.
+    func sourcesChanged(_ addresses: [String], reread: Set<String>, checkedAt: Date?) {
         sourceAddresses = addresses.sorted()
+        if let checkedAt {
+            lists.refreshed(all: addresses, reread: reread, at: checkedAt)
+        } else {
+            lists.changed(reread, all: addresses)
+        }
+        saveLists()
+        if lists.toRead(now: Date(), sources: sourceAddresses) == [] {
+            // Nothing changed: apt has nothing to read.
+            lists.readAgain([], all: sourceAddresses)
+            saveLists()
+            return
+        }
         listsUpdateDue = true
         updateListsInBackground()
     }
@@ -282,19 +313,31 @@ final class QueueModel: ObservableObject {
         listsUpdate = Task {
             while listsUpdateDue {
                 listsUpdateDue = false
-                _ = await updateListsNow()
+                _ = await updateListsNow(only: lists.toRead(now: Date(), sources: sourceAddresses))
             }
             listsUpdate = nil
         }
     }
 
-    /// Runs apt-get update. Sources that could not be read keep their last
-    /// lists, and their warnings show in the review. Returns the helper's
-    /// failure when apt could not run at all. While another apt-get holds
-    /// apt's lock, apt reads nothing: the lists stay as old as they were.
-    private func updateListsNow() async -> RootHelper.Failure? {
+    /// Runs apt-get update, of every source (only: nil) or of these only:
+    /// apt keeps the other sources' lists as they are. apt reads every
+    /// source when one of these cannot be named on its own, or when they are
+    /// all of them. Sources that could not be read keep their last lists, and
+    /// their warnings show in the review. Returns the helper's failure when
+    /// apt could not run at all. While another apt-get holds apt's lock, apt
+    /// reads nothing: the lists stay as old as they were.
+    private func updateListsNow(only: Set<String>? = nil) async -> RootHelper.Failure? {
         let sources = sourceAddresses
-        switch await Task.detached(priority: .userInitiated, operation: { RootHelper.updateLists() }).value {
+        let read = only.flatMap { $0.allSatisfy(AptListsFreshness.canReadAlone) && $0 != Set(sources) ? $0 : nil }
+        if let read, read.isEmpty {
+            lists.readAgain([], all: sources)
+            saveLists()
+            return nil
+        }
+        let update = await Task.detached(priority: .userInitiated) {
+            read.map { RootHelper.updateLists(only: $0.sorted()) } ?? RootHelper.updateLists()
+        }.value
+        switch update {
         case .failure(let failure):
             return failure
         case .success(let result):
@@ -305,10 +348,12 @@ final class QueueModel: ObservableObject {
                 return nil
             }
             listsGeneration += 1
-            let date = Date()
-            lists.recordUpdate(at: date, sources: sources)
-            UserDefaults.standard.set(date, forKey: Self.listsUpdatedKey)
-            UserDefaults.standard.set(lists.sources, forKey: Self.listsSourcesKey)
+            if let read {
+                lists.readAgain(read, all: sources)
+            } else {
+                lists.recordUpdate(at: Date(), sources: sources)
+            }
+            saveLists()
             return nil
         }
     }
@@ -316,9 +361,11 @@ final class QueueModel: ObservableObject {
     // MARK: Review and apply
 
     /// Downloads the packages the user bought, then asks apt what the queue
-    /// would do, with apt's lists as they are. They are read again first
-    /// only when they are older than AptListsFreshness.window, and after
-    /// apt's answer only when it shows them out of date (listsLookOutOfDate).
+    /// would do, with apt's lists as they are. apt reads first only the
+    /// sources it has still to read (AptListsFreshness), or every source
+    /// when no refresh checked them within AptListsFreshness.window, and
+    /// after its answer every source only when that answer shows its lists
+    /// out of date (listsLookOutOfDate).
     /// The review does not wait for an update under way in the background:
     /// if apt reads its lists before the change is made, apply works the
     /// change out again.
@@ -330,12 +377,13 @@ final class QueueModel: ObservableObject {
         defer { updateListsInBackground() }
         // The review uses apt's lists as they are, and reads them again only
         // when apt's answer shows that they are out of date
-        // (listsLookOutOfDate), or when they are older than the window. A
-        // removal or a file the user opened needs no lists at all.
+        // (listsLookOutOfDate), when a source is still to be read, or when no
+        // refresh checked them within the window. A removal or a file the
+        // user opened needs no lists at all.
         let fromSources = queued.contains { Self.comesFromSources($0.operation) }
         var updated = false
         if fromSources && !lists.isFresh(now: Date(), sources: sourceAddresses) {
-            if let failure = await bringListsUpToDate() {
+            if let failure = await bringListsUpToDate(everySource: false) {
                 phase = .blocked([], output: failure.message)
                 return
             }
@@ -364,7 +412,7 @@ final class QueueModel: ObservableObject {
                 } catch where !updated {
                     // The helper checks the download against apt's lists,
                     // which may not have this version yet.
-                    if let failure = await bringListsUpToDate() {
+                    if let failure = await bringListsUpToDate(everySource: true) {
                         throw PaymentProvider.Failure(message: failure.message)
                     }
                     updated = true
@@ -386,7 +434,7 @@ final class QueueModel: ObservableObject {
         var simulation = await Task.detached(priority: .userInitiated) { RootHelper.simulate(planned) }.value
         if !updated, case .success(let result) = simulation,
            await listsLookOutOfDate(result, operations: planned) {
-            if let failure = await bringListsUpToDate() {
+            if let failure = await bringListsUpToDate(everySource: true) {
                 phase = .blocked([], output: failure.message)
                 return
             }
@@ -442,14 +490,18 @@ final class QueueModel: ObservableObject {
 
     /// Runs apt-get update for the review, or waits for the one under way in
     /// the background. Returns the helper's failure when apt could not run.
-    private func bringListsUpToDate() async -> RootHelper.Failure? {
+    /// everySource: apt reads every source, as when its answer shows its
+    /// lists out of date; otherwise only those it has still to read.
+    private func bringListsUpToDate(everySource: Bool) async -> RootHelper.Failure? {
         phase = .preparing("Updating apt's package lists")
         if let running = listsUpdate {
             await running.value
-            return nil
+            if !everySource {
+                return nil
+            }
         }
         listsUpdateDue = false
-        return await updateListsNow()
+        return await updateListsNow(only: everySource ? nil : lists.toRead(now: Date(), sources: sourceAddresses))
     }
 
     /// The review, or why apt cannot make the change.
@@ -698,7 +750,7 @@ final class QueueModel: ObservableObject {
         }
         listsReadAgain = true
         lists.invalidate()
-        UserDefaults.standard.removeObject(forKey: Self.listsUpdatedKey)
+        saveLists()
         phase = .preparing("A download failed. Updating apt's package lists")
         guard await updateListsNow() == nil, !listsLocked else {
             return false
