@@ -250,6 +250,10 @@ struct InstallResultsCard: View {
 struct CrashLogCard: View {
     /// The Burrow screen's, which shows the alert when clearing fails.
     static let origin = "burrow"
+    /// The newest crashes the card holds; See All opens the rest. A card
+    /// holding 20 crashes was drawn cut off at the bottom, which hid its
+    /// last rows and its buttons.
+    static let shown = 5
     @ObservedObject var model: BurrowModel
     let state: BurrowState
     @EnvironmentObject private var reports: ReportsModel
@@ -261,8 +265,25 @@ struct CrashLogCard: View {
         if !crashes.isEmpty {
             CollapsibleCard(title: "Crash Log", symbol: "exclamationmark.triangle", color: .orange,
                             count: crashes.count, expanded: $expanded) {
-                DividedRows(items: crashes, dividerInset: 16) { crash in
-                    row(crash)
+                DividedRows(items: Array(crashes.prefix(Self.shown)), dividerInset: 16) { crash in
+                    CrashRow(model: model, state: state, crash: crash, origin: Self.origin) { reviewing = $0 }
+                }
+                if crashes.count > Self.shown {
+                    Divider()
+                        .padding(.leading, 16)
+                    NavigationLink {
+                        CrashLogPage(model: model)
+                    } label: {
+                        HStack(spacing: 14) {
+                            Text("See All \(crashes.count.formatted()) Crashes")
+                                .font(.subheadline.weight(.semibold))
+                            Spacer(minLength: 6)
+                            Chevron()
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                    }
+                    .buttonStyle(CardRowButtonStyle())
                 }
                 Divider()
                     .padding(.leading, 16)
@@ -317,12 +338,26 @@ struct CrashLogCard: View {
                     .accentColor(Palette.text)
             }
             if expanded {
-                CardFooter(text: "Each crash names the tweak it happened in, as a suspect. That is where it crashed, not proof of what caused it: tweaks change the same code, and one can crash in code another changed. A crash with no suspect happened outside every tweak's code; it lists the tweaks that were loaded, and no report of it is sent. Send to Developer appears only for a crash that came back \(BurrowState.reportableRepeats) times, and a report goes only when you send it, through a source that takes crash reports. Share, on a crash or beside Clear Crash Log for all of them, hands the whole crash reports Burrow keeps to wherever you choose; they hold more than Send to Developer sends.")
+                CardFooter(text: (crashes.count > Self.shown ? "The latest \(Self.shown) are shown here, and See All lists every crash. " : "")
+                           + "Each crash names the tweak it happened in, as a suspect. That is where it crashed, not proof of what caused it: tweaks change the same code, and one can crash in code another changed. A crash with no suspect happened outside every tweak's code; it lists the tweaks that were loaded, and no report of it is sent. Send to Developer appears only for a crash that came back \(BurrowState.reportableRepeats) times, and a report goes only when you send it, through a source that takes crash reports. Share, on a crash or beside Clear Crash Log for all of them, hands the whole crash reports Burrow keeps to wherever you choose; they hold more than Send to Developer sends.")
             }
         }
     }
+}
 
-    private func row(_ crash: BurrowState.Crash) -> some View {
+/// One crash of Burrow's crash log: what crashed, the suspect, when, why,
+/// the other tweaks that were loaded, and Send to Developer and Share.
+struct CrashRow: View {
+    @ObservedObject var model: BurrowModel
+    let state: BurrowState
+    let crash: BurrowState.Crash
+    /// The screen's, which shows the alert when a report cannot be read.
+    let origin: String
+    /// Opens the report for Send to Developer.
+    let review: (BurrowState.Crash) -> Void
+    @EnvironmentObject private var reports: ReportsModel
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title(crash))
                 .font(.subheadline.weight(.semibold))
@@ -363,13 +398,13 @@ struct CrashLogCard: View {
                             Label("Sent to the developer", systemImage: "checkmark.circle.fill")
                                 .foregroundColor(.green)
                         } else if let recipients = reports.recipients[crash.id], !recipients.isEmpty {
-                            Button("Send to Developer") { reviewing = crash }
+                            Button("Send to Developer") { review(crash) }
                         }
                     }
                     if let kept {
                         Button {
                             Task {
-                                let files = await model.reportFiles([kept], origin: Self.origin)
+                                let files = await model.reportFiles([kept], origin: origin)
                                 if !files.isEmpty {
                                     Presenter.share(files)
                                 }
@@ -425,6 +460,50 @@ struct CrashLogCard: View {
         let name = crash.package?.name ?? crash.tweak ?? "a tweak"
         let times = state.repeats(of: crash)
         return "Suspected: \(name)" + (times > 1 ? " · \(times) \(crash.isHang ? "reports" : "crashes") point to it" : "")
+    }
+}
+
+/// Every crash in Burrow's crash log, from See All on the Crash Log card.
+/// Each crash has a card of its own, so that a long log is never one tall
+/// card.
+struct CrashLogPage: View {
+    static let origin = "crash-log"
+    @ObservedObject var model: BurrowModel
+    @EnvironmentObject private var reports: ReportsModel
+    @State private var reviewing: BurrowState.Crash?
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 8) {
+                if let state = model.state, !state.allCrashes.isEmpty {
+                    ForEach(state.allCrashes) { crash in
+                        Card(padding: 0) {
+                            CrashRow(model: model, state: state, crash: crash, origin: Self.origin) { reviewing = $0 }
+                        }
+                    }
+                } else {
+                    Card(padding: 14) {
+                        Text("No crashes are logged.")
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+            .toolColumn()
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+        .background(WallBackground())
+        .navigationTitle("Crash Log")
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await model.load() }
+        .sheet(item: $reviewing) { crash in
+            CrashReportSheet(crash: crash, loader: model.state?.loader) { reviewing = nil }
+                .environmentObject(reports)
+                .tint(Palette.text)
+                .accentColor(Palette.text)
+        }
+        .burrowOutcomeAlert(model: model, origin: Self.origin)
+        .overlay(alignment: .bottom) { BurrowWorkingBanner(text: model.working) }
     }
 }
 
