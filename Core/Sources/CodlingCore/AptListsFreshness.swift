@@ -120,8 +120,11 @@ public struct AptListsFreshness: Equatable {
     }
 
     /// apt cannot satisfy a dependency with what its lists offer: it does
-    /// not know the package, or knows only a version too old.
+    /// not know the package, or knows only a version too old. Not when
+    /// installed packages are already broken (AptDiagnostics'
+    /// "broken-installed"): newer lists would not fix them.
     public static func mentionsUnknownDependency(_ output: String) -> Bool {
+        guard !AptDiagnostics.diagnose(output).contains(where: { $0.id == "broken-installed" }) else { return false }
         let signs = ["but it is not installable", " is to be installed"]
         return output.contains("unmet dependencies") && signs.contains { output.contains($0) }
     }

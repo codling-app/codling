@@ -108,32 +108,39 @@ enum RootHelper {
         run(["pins"], timeoutMilliseconds: 60_000).flatMap { decode(CommandResult.self, from: $0) }
     }
 
-    /// Asks apt what the operations would do; changes nothing.
-    static func simulate(_ operations: [PackageOperation]) -> Result<CommandResult, Failure> {
-        guard let arguments = arguments(for: operations) else {
+    /// Asks apt what the operations would do; changes nothing. fixBroken:
+    /// what apt would install or remove so that installed packages have what
+    /// they need again (apt-get install -f); apt does that only with no
+    /// operations.
+    static func simulate(_ operations: [PackageOperation], fixBroken: Bool = false) -> Result<CommandResult, Failure> {
+        guard let arguments = arguments(for: operations, allowEmpty: fixBroken) else {
             return .failure(.failed(status: 64, message: "A package name is not one apt accepts."))
         }
-        return run(["simulate"] + arguments, timeoutMilliseconds: 120_000).flatMap { decode(CommandResult.self, from: $0) }
+        let options = fixBroken ? ["--fix-broken"] : []
+        return run(["simulate"] + options + arguments, timeoutMilliseconds: 120_000)
+            .flatMap { decode(CommandResult.self, from: $0) }
     }
 
     /// Makes the change. trustUnsigned allows packages from sources that are
     /// not signed; allowRemovals allows apt to remove packages the operations
     /// do not name, as the reviewed plan showed.
-    static func apply(_ operations: [PackageOperation], trustUnsigned: Bool, allowRemovals: Bool) -> Result<CommandResult, Failure> {
-        install("apply", operations, trustUnsigned: trustUnsigned, allowRemovals: allowRemovals)
+    static func apply(_ operations: [PackageOperation], trustUnsigned: Bool, allowRemovals: Bool,
+                      fixBroken: Bool = false) -> Result<CommandResult, Failure> {
+        install("apply", operations, trustUnsigned: trustUnsigned, allowRemovals: allowRemovals, fixBroken: fixBroken)
     }
 
     /// Downloads what apply would install and changes nothing else. apt
     /// checks signatures here, as it does not in a simulation: without
     /// trustUnsigned it stops at packages from sources that are not
     /// signed, before downloading, and names them.
-    static func download(_ operations: [PackageOperation], trustUnsigned: Bool, allowRemovals: Bool) -> Result<CommandResult, Failure> {
-        install("download", operations, trustUnsigned: trustUnsigned, allowRemovals: allowRemovals)
+    static func download(_ operations: [PackageOperation], trustUnsigned: Bool, allowRemovals: Bool,
+                         fixBroken: Bool = false) -> Result<CommandResult, Failure> {
+        install("download", operations, trustUnsigned: trustUnsigned, allowRemovals: allowRemovals, fixBroken: fixBroken)
     }
 
     private static func install(_ command: String, _ operations: [PackageOperation], trustUnsigned: Bool,
-                                allowRemovals: Bool) -> Result<CommandResult, Failure> {
-        guard let arguments = arguments(for: operations) else {
+                                allowRemovals: Bool, fixBroken: Bool) -> Result<CommandResult, Failure> {
+        guard let arguments = arguments(for: operations, allowEmpty: fixBroken) else {
             return .failure(.failed(status: 64, message: "A package name is not one apt accepts."))
         }
         var options: [String] = []
@@ -142,6 +149,9 @@ enum RootHelper {
         }
         if allowRemovals {
             options.append("--allow-removals")
+        }
+        if fixBroken {
+            options.append("--fix-broken")
         }
         // A download can be stopped safely; a change cannot.
         return run([command] + options + arguments, timeoutMilliseconds: command == "apply" ? noTimeLimit : 1_800_000)
@@ -271,8 +281,9 @@ enum RootHelper {
             .flatMap { decode(CommandResult.self, from: $0) }
     }
 
-    private static func arguments(for operations: [PackageOperation]) -> [String]? {
-        guard !operations.isEmpty, operations.allSatisfy(\.isValid) else {
+    /// allowEmpty: the fix of broken packages needs no operation.
+    private static func arguments(for operations: [PackageOperation], allowEmpty: Bool = false) -> [String]? {
+        guard allowEmpty || !operations.isEmpty, operations.allSatisfy(\.isValid) else {
             return nil
         }
         return operations.map(\.helperArgument)

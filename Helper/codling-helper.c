@@ -40,9 +40,13 @@
 //                          a version, so that Codling does not offer a
 //                          version apt is told never to install. It changes
 //                          nothing and takes no arguments.
-//   codling-helper simulate OPERATION...
+//   codling-helper simulate [--fix-broken] OPERATION...
 //                          runs apt-get install -s, which works out what a
-//                          change would do and changes nothing. An operation
+//                          change would do and changes nothing. With
+//                          --fix-broken, apt also works out what to install
+//                          or remove so that installed packages missing a
+//                          dependency have it again (apt-get install -f),
+//                          with or without operations. An operation
 //                          is +package (install or upgrade), -package
 //                          (remove) or =package (install the version
 //                          installed again, from apt's sources), or one of
@@ -50,14 +54,17 @@
 //                          and =package=version name the version, which apt
 //                          then installs although a source it ranks higher
 //                          offers another.
-//   codling-helper apply [--trust-unsigned] [--allow-removals] OPERATION...
+//   codling-helper apply [--trust-unsigned] [--allow-removals] [--fix-broken]
+//                        OPERATION...
 //                          makes the change with apt-get install -y. Without
 //                          --trust-unsigned, packages from sources that are
 //                          not signed are refused; without --allow-removals,
 //                          a change that would remove packages the operations
-//                          do not name is refused. Essential packages are
+//                          do not name is refused. --fix-broken makes the
+//                          fix the review showed. Essential packages are
 //                          never removed.
-//   codling-helper download [--trust-unsigned] [--allow-removals] OPERATION...
+//   codling-helper download [--trust-unsigned] [--allow-removals]
+//                        [--fix-broken] OPERATION...
 //                          downloads what apply would install, with
 //                          apt-get install -y --download-only, and changes
 //                          nothing else. apt checks signatures only here,
@@ -1706,24 +1713,42 @@ static int pins(void) {
     return 0;
 }
 
-static int simulate(int count, char **operations) {
+static int simulate(int count, char **words) {
     char root[PATH_MAX];
     require_root(root);
+    int fix_broken = 0;
+    int first = 0;
+    while (first < count && words[first][0] == '-' && words[first][1] == '-') {
+        if (strcmp(words[first], "--fix-broken") == 0) {
+            fix_broken = 1;
+        } else {
+            usage_error("Unknown option for simulate.");
+        }
+        first++;
+    }
+    int count_after = count - first;
+    char **operations = words + first;
     static char buffer[operation_limit][backup_path_size];
-    const char *arguments[operation_limit + 8];
+    const char *arguments[operation_limit + 10];
     size_t used = 0;
     int restores = 0;
     arguments[used++] = "apt-get";
     arguments[used++] = "install";
     arguments[used++] = "-s";
     arguments[used++] = apt_quiet;
+    if (fix_broken) {
+        arguments[used++] = "--fix-broken";
+    }
     // Set below when an operation restores a backup or installs a file,
     // which may be older than the version installed, or the same.
     size_t downgrades = used++;
     arguments[downgrades] = apt_quiet;
     size_t reinstalls = used++;
     arguments[reinstalls] = apt_quiet;
-    used = add_operations(root, count, operations, arguments, used, buffer, &restores);
+    // The fix alone needs no operation.
+    if (!fix_broken || count_after > 0) {
+        used = add_operations(root, count_after, operations, arguments, used, buffer, &restores);
+    }
     if (restores & restore_downgrades) {
         arguments[downgrades] = "--allow-downgrades";
     }
@@ -1743,12 +1768,15 @@ static int install(int count, char **words, int download_only) {
     require_root(root);
     int trust_unsigned = 0;
     int allow_removals = 0;
+    int fix_broken = 0;
     int first = 0;
     while (first < count && words[first][0] == '-' && words[first][1] == '-') {
         if (strcmp(words[first], "--trust-unsigned") == 0) {
             trust_unsigned = 1;
         } else if (strcmp(words[first], "--allow-removals") == 0) {
             allow_removals = 1;
+        } else if (strcmp(words[first], "--fix-broken") == 0) {
+            fix_broken = 1;
         } else {
             usage_error("Unknown option for apply or download.");
         }
@@ -1784,7 +1812,13 @@ static int install(int count, char **words, int download_only) {
     if (!allow_removals) {
         arguments[used++] = "--no-remove";
     }
-    used = add_operations(root, count - first, words + first, arguments, used, buffer, &restores);
+    if (fix_broken) {
+        arguments[used++] = "--fix-broken";
+    }
+    // The fix alone needs no operation.
+    if (!fix_broken || count > first) {
+        used = add_operations(root, count - first, words + first, arguments, used, buffer, &restores);
+    }
     if (restores & restore_downgrades) {
         arguments[downgrades] = "--allow-downgrades";
     }

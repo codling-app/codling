@@ -82,6 +82,9 @@ jobs:
       - name: Test that apt reads only the sources Codling names
         run: sh scripts/test-update-lists.sh
 
+      - name: Test that apt fixes broken packages when asked
+        run: sh scripts/test-fix-broken.sh
+
   website:
     name: Website
     runs-on: ubuntu-latest

@@ -159,6 +159,14 @@ final class AptListsFreshnessTests: XCTestCase {
              com.example.tweak : Conflicts: com.example.other but 1.0 is installed
             """))
         XCTAssertFalse(AptListsFreshness.mentionsUnknownDependency("E: dpkg was interrupted"))
+        // Installed packages already broken: reading the lists again would
+        // not help.
+        XCTAssertFalse(AptListsFreshness.mentionsUnknownDependency("""
+            You might want to run 'apt --fix-broken install' to correct these.
+            The following packages have unmet dependencies:
+             hello-tweak : Depends: libhello (>= 2.0) but 1.0 is to be installed
+            E: Unmet dependencies. Try 'apt --fix-broken install' with no packages (or specify a solution).
+            """))
     }
 
     // apt's lists know an older version than Codling's index.

@@ -21,6 +21,9 @@ final class PackageHealthModel: ObservableObject {
 
     /// Refreshes the sources, for the problems that need it.
     var refreshSources: () async -> Void = {}
+    /// Opens the Queue on the review of apt's fix for installed packages
+    /// missing what they need.
+    var reviewFix: () async -> Void = {}
 
     func check() async {
         state = .checking
@@ -52,6 +55,9 @@ final class PackageHealthModel: ObservableObject {
         case .refreshSources:
             await refreshSources()
             await check()
+        case .fixBroken:
+            // The fix is reviewed and made in the Queue; check again after.
+            await reviewFix()
         case .configurePending:
             state = .fixing(fix)
             let result = await Task.detached(priority: .userInitiated) { RootHelper.configurePending() }.value
@@ -72,6 +78,7 @@ final class PackageHealthModel: ObservableObject {
         case .configurePending: return "Finish Setting Up"
         case .refreshSources: return "Refresh Sources"
         case .retry: return "Try Again"
+        case .fixBroken: return "Review the Fix"
         }
     }
 }
