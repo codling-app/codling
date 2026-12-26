@@ -13,6 +13,8 @@ struct SystemCheckView: View {
     @State private var helper: HelperState = .checking
     @State private var restarting = false
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var queue: QueueModel
+    @EnvironmentObject private var systemSheet: SystemSheet
 
     enum HelperState {
         case checking
@@ -56,6 +58,13 @@ struct SystemCheckView: View {
         .navigationViewStyle(.stack)
         .task {
             health.refreshSources = { [weak sources] in await sources?.refresh(force: false) }
+            // The Queue opens on the fix once this screen is gone.
+            health.reviewFix = { [weak queue, weak systemSheet] in
+                guard let queue, let systemSheet else { return }
+                systemSheet.queueAfterClosing = true
+                systemSheet.shown = false
+                await queue.reviewFix()
+            }
             await checkHelper()
             await health.check()
         }

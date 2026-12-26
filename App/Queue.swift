@@ -96,7 +96,19 @@ final class QueueModel: ObservableObject {
     @Published private(set) var doneNotes: [String] = []
     /// Where install results go, when the user shares them.
     weak var reports: ReportsModel?
-    @Published private(set) var phase: Phase = .editing
+    @Published private(set) var phase: Phase = .editing {
+        didSet {
+            // A fix is reviewed and made once; the queue is its own change.
+            switch phase {
+            case .editing, .finished: fixingBroken = false
+            case .preparing, .review, .blocked, .applying: break
+            }
+        }
+    }
+    /// Whether the review on screen is apt's fix for installed packages
+    /// missing what they need (reviewFix), rather than what is queued, which
+    /// stays queued for after it.
+    @Published private(set) var fixingBroken = false
     @Published private(set) var restarting = false
     @Published private(set) var history: [ChangeRecord] = ChangeHistory.load()
     /// The title of the change the queue undoes, while it does.
@@ -370,8 +382,10 @@ final class QueueModel: ObservableObject {
     /// if apt reads its lists before the change is made, apply works the
     /// change out again.
     func review() async {
-        let queued = items
-        guard !queued.isEmpty else { return }
+        // apt fixes broken packages only with no other change: what is
+        // queued waits for its own review.
+        let queued = fixingBroken ? [] : items
+        guard !queued.isEmpty || fixingBroken else { return }
         reviewed = []
         listsReadAgain = false
         defer { updateListsInBackground() }
@@ -380,7 +394,7 @@ final class QueueModel: ObservableObject {
         // (listsLookOutOfDate), when a source is still to be read, or when no
         // refresh checked them within the window. A removal or a file the
         // user opened needs no lists at all.
-        let fromSources = queued.contains { Self.comesFromSources($0.operation) }
+        let fromSources = fixingBroken || queued.contains { Self.comesFromSources($0.operation) }
         var updated = false
         if fromSources && !lists.isFresh(now: Date(), sources: sourceAddresses) {
             if let failure = await bringListsUpToDate(everySource: false) {
@@ -429,9 +443,12 @@ final class QueueModel: ObservableObject {
             }
         }
 
-        phase = .preparing("Working out the changes")
+        phase = .preparing(fixingBroken ? "Working out the fix" : "Working out the changes")
         let planned = operations
-        var simulation = await Task.detached(priority: .userInitiated) { RootHelper.simulate(planned) }.value
+        let fixBroken = fixingBroken
+        var simulation = await Task.detached(priority: .userInitiated) {
+            RootHelper.simulate(planned, fixBroken: fixBroken)
+        }.value
         if !updated, case .success(let result) = simulation,
            await listsLookOutOfDate(result, operations: planned) {
             if let failure = await bringListsUpToDate(everySource: true) {
@@ -443,8 +460,33 @@ final class QueueModel: ObservableObject {
             phase = .preparing("Working out the changes")
             simulation = await Task.detached(priority: .userInitiated) { RootHelper.simulate(planned) }.value
         }
-        show(simulation, operations: planned, notes: undoing == nil ? [] : undoNotes, refresh: refreshed,
-             refreshOutput: refreshOutput)
+        show(simulation, operations: planned, notes: fixBroken ? fixNotes : undoing == nil ? [] : undoNotes,
+             refresh: refreshed, refreshOutput: refreshOutput)
+    }
+
+    /// Reviews what apt would install or remove so that installed packages
+    /// missing what they need have it again (the "broken-installed"
+    /// diagnosis). apt refuses any other change until then.
+    func reviewFix() async {
+        switch phase {
+        case .preparing, .review, .applying: return
+        case .editing, .blocked, .finished: break
+        }
+        if case .blocked = phase, undoing != nil {
+            items = []
+            undoing = nil
+        }
+        fixingBroken = true
+        await review()
+    }
+
+    /// What the review of a fix says.
+    private var fixNotes: [String] {
+        var notes = ["apt fixes the installed packages that are missing what they need: this is everything it installs or removes for that. Nothing changes until you confirm."]
+        if !items.isEmpty {
+            notes.append("What you queued stays in the Queue. Review it once the fix is done.")
+        }
+        return notes
     }
 
     /// Whether apt needs its lists of what sources offer for the operation.
@@ -568,7 +610,8 @@ final class QueueModel: ObservableObject {
     /// Backs up what the change removes or replaces, makes the reviewed
     /// change, and records it.
     func apply(_ plan: AptPlan, installed: InstalledPackagesModel, statusPath: String?, names: [String: String]) async {
-        var operations = reviewed.isEmpty ? items.map(\.operation) : reviewed
+        let fixBroken = fixingBroken
+        var operations = fixBroken ? [] : reviewed.isEmpty ? items.map(\.operation) : reviewed
         appliedNames = names
         doneNotes = []
         UIApplication.shared.isIdleTimerDisabled = true
@@ -580,7 +623,7 @@ final class QueueModel: ObservableObject {
         }
 
         // An update under way could change what apt installs from sources.
-        if operations.contains(where: Self.comesFromSources), let running = listsUpdate {
+        if fixBroken || operations.contains(where: Self.comesFromSources), let running = listsUpdate {
             phase = .applying("Waiting for apt's package lists")
             await running.value
         }
@@ -590,7 +633,9 @@ final class QueueModel: ObservableObject {
         if listsGeneration != reviewedGeneration {
             phase = .applying("Working out the changes")
             let current = operations
-            let simulation = await Task.detached(priority: .userInitiated) { RootHelper.simulate(current) }.value
+            let simulation = await Task.detached(priority: .userInitiated) {
+                RootHelper.simulate(current, fixBroken: fixBroken)
+            }.value
             let same: Bool
             if case .success(let result) = simulation, result.status == 0 {
                 same = AptPlan.parse(result.output).changes == plan.changes
@@ -599,7 +644,7 @@ final class QueueModel: ObservableObject {
             }
             if !same {
                 show(simulation, operations: current,
-                     notes: ["apt read its package lists again while you reviewed, and the change is not the same any more. Nothing was installed yet; check it and confirm again."])
+                     notes: (fixBroken ? fixNotes : []) + ["apt read its package lists again while you reviewed, and the change is not the same any more. Nothing was installed yet; check it and confirm again."])
                 return
             }
             reviewedGeneration = listsGeneration
@@ -617,7 +662,8 @@ final class QueueModel: ObservableObject {
             phase = .applying("Downloading the packages")
             let current = operations
             let download = await Task.detached(priority: .userInitiated) {
-                RootHelper.download(current, trustUnsigned: consented, allowRemovals: plan.removesPackages)
+                RootHelper.download(current, trustUnsigned: consented, allowRemovals: plan.removesPackages,
+                                    fixBroken: fixBroken)
             }.value
             switch download {
             case .failure(let failure):
@@ -688,7 +734,8 @@ final class QueueModel: ObservableObject {
 
         phase = .applying("Applying the changes. This can take a few minutes; keep Codling open.")
         let result = await Task.detached(priority: .userInitiated) {
-            RootHelper.apply(operations, trustUnsigned: !plan.unauthenticated.isEmpty, allowRemovals: plan.removesPackages)
+            RootHelper.apply(operations, trustUnsigned: !plan.unauthenticated.isEmpty, allowRemovals: plan.removesPackages,
+                             fixBroken: fixBroken)
         }.value
         await installed.load(statusPath: statusPath)
         let after = installed.versions
@@ -698,7 +745,7 @@ final class QueueModel: ObservableObject {
         // Even a change that failed half way is recorded, so that undo can
         // take back what it did.
         if after != before {
-            let title = undoing.map(Self.undoTitle) ?? Self.title(plan, names: names)
+            let title = (fixBroken ? nil : undoing.map(Self.undoTitle)) ?? Self.title(plan, names: names)
             let touched = Set(before.keys).union(after.keys).filter { before[$0] != after[$0] }
             let touchedNames = names.filter { touched.contains($0.key) && $0.value != $0.key }
             history.append(ChangeRecord(id: UUID(), date: Date(), title: title, before: before, after: after,
@@ -728,9 +775,12 @@ final class QueueModel: ObservableObject {
             }
             phase = .finished(succeeded: succeeded, plan: plan, diagnoses: diagnoses, output: command.output, notes: notes)
             reports?.sendInstallResults(plan: plan, succeeded: succeeded, diagnoses: diagnoses)
-            if succeeded {
+            // After a fix, what was queued is still to be reviewed.
+            if succeeded && !fixBroken {
                 items = []
                 undoing = nil
+            }
+            if succeeded {
                 reviewed = []
             }
         }
@@ -756,9 +806,12 @@ final class QueueModel: ObservableObject {
             return false
         }
         phase = .preparing("Working out the changes")
-        let simulation = await Task.detached(priority: .userInitiated) { RootHelper.simulate(operations) }.value
+        let fixBroken = fixingBroken
+        let simulation = await Task.detached(priority: .userInitiated) {
+            RootHelper.simulate(operations, fixBroken: fixBroken)
+        }.value
         show(simulation, operations: operations,
-             notes: ["A package could not be downloaded, so Codling read the sources again in case one changed its files. Nothing was installed yet; confirm again."])
+             notes: (fixBroken ? fixNotes : []) + ["A package could not be downloaded, so Codling read the sources again in case one changed its files. Nothing was installed yet; confirm again."])
         return true
     }
 
@@ -957,7 +1010,12 @@ struct QueueView: View {
                         ToolHeader(symbol: "xmark.octagon", color: .red, title: "apt cannot make this change") {
                             VStack(alignment: .leading, spacing: 10) {
                                 ForEach(diagnoses, id: \.line) { diagnosis in
-                                    DiagnosisView(diagnosis: diagnosis, showsFix: false) { _ in }
+                                    // The fix is reviewed here; the other
+                                    // repairs are on the System screen.
+                                    DiagnosisView(diagnosis: diagnosis,
+                                                  showsFix: diagnosis.fix == .fixBroken && !queue.fixingBroken) { _ in
+                                        Task { await queue.reviewFix() }
+                                    }
                                 }
                                 OutputText(title: "What apt said", output: output)
                             }

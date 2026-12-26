@@ -13,6 +13,9 @@ public struct AptDiagnosis: Equatable {
         case refreshSources
         /// Try the same thing again.
         case retry
+        /// Review what apt would install or remove so that installed
+        /// packages have what they need again (apt-get install -f).
+        case fixBroken
     }
 
     /// A stable name for the problem, such as "dpkg-interrupted".
@@ -49,6 +52,11 @@ public enum AptDiagnostics {
         // explains it.
         if found.count > 1 {
             found.removeAll { $0.id == "dpkg-failed" }
+        }
+        // When installed packages are already broken, the dependencies apt
+        // names are theirs: refreshing would not help, fixing them does.
+        if found.contains(where: { $0.id == "broken-installed" }) {
+            found.removeAll { $0.id == "unmet-dependencies" }
         }
         // apt-get update stops at a list it cannot read, and then the helper
         // leaves out what apt cannot read: that list reads now.
@@ -204,7 +212,16 @@ public enum AptDiagnostics {
              explanation: "apt found that the change now also removes packages, which the review did not show, so nothing was changed.",
              advice: "Review the change again: the review lists every package that would be removed before you confirm.",
              fix: .retry),
-        Rule("unmet-dependencies", #"unmet dependencies|held broken packages|depends: .* but (?:it is not going to be installed|it is not installable)|fix-broken install"#,
+        // apt says this only when packages already installed are missing
+        // what they need ("Try 'apt --fix-broken install' with no packages",
+        // "You might want to run 'apt --fix-broken install'"; older apt says
+        // 'apt-get -f install'). It then refuses any other change.
+        Rule("broken-installed", #"--fix-broken install|apt(?:-get)? -f install"#,
+             title: "Installed packages are missing what they need",
+             explanation: "Some packages already installed depend on packages that are missing or too old, so apt makes no other change until that is fixed. It happens when an install stopped half way, or a package was installed from a file without what it needs.",
+             advice: "Review the fix: apt works out what to install or remove so that every installed package has what it needs, and nothing changes until you confirm. Then review your queue again.",
+             fix: .fixBroken),
+        Rule("unmet-dependencies", #"unmet dependencies|held broken packages|depends: .* but (?:it is not going to be installed|it is not installable)"#,
              title: "Some packages it needs cannot be installed",
              explanation: "The package depends on other packages that are missing, too old, or in conflict with what is installed.",
              advice: "Refresh your sources so the newest versions are known. If it still fails, a source with the missing package may need to be added.",

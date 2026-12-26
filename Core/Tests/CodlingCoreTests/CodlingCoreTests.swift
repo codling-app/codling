@@ -193,7 +193,10 @@ final class AptDiagnosticsTests: XCTestCase {
             ("dpkg: error processing archive /tmp/x.deb (--install): package architecture (iphoneos-arm) does not match system (iphoneos-arm64)", "architecture-mismatch", nil),
             ("Codling needs an Apple A12 chip or newer: iPhone XS, iPhone XR or a later device.", "old-chip", nil),
             ("dpkg: error processing archive /tmp/b.deb (--unpack): trying to overwrite '/var/jb/usr/lib/libfoo.dylib', which is also in package com.example.a 1.0", "file-conflict", nil),
-            ("E: Unmet dependencies. Try 'apt --fix-broken install' with no packages (or specify a solution).", "unmet-dependencies", .refreshSources),
+            ("E: Unmet dependencies. Try 'apt --fix-broken install' with no packages (or specify a solution).", "broken-installed", .fixBroken),
+            ("You might want to run 'apt --fix-broken install' to correct these.", "broken-installed", .fixBroken),
+            ("E: Unmet dependencies. Try 'apt-get -f install' with no packages (or specify a solution).", "broken-installed", .fixBroken),
+            ("E: Unable to correct problems, you have held broken packages.", "unmet-dependencies", .refreshSources),
             (" com.example.b : Depends: com.example.c (>= 2.0) but it is not going to be installed", "unmet-dependencies", .refreshSources),
             ("E: Unable to locate package com.example.missing", "unknown-package", .refreshSources),
             ("E: Failed to fetch https://repo.example/./Packages.xz  Hash Sum mismatch", "hash-mismatch", .retry),
@@ -218,6 +221,31 @@ final class AptDiagnosticsTests: XCTestCase {
             XCTAssertEqual(found.map(\.id), [id], line)
             XCTAssertEqual(found.first?.fix, fix, line)
         }
+    }
+
+    // What apt prints when installed packages are already broken, as
+    // scripts/test-fix-broken.sh shows: the fix, not a refresh, is the way
+    // out, and the dependency lines are not a problem of their own.
+    func testBrokenInstalledPackages() {
+        let output = """
+        Reading package lists...
+        Building dependency tree...
+        You might want to run 'apt --fix-broken install' to correct these.
+        The following packages have unmet dependencies:
+         hello-tweak : Depends: libhello (>= 2.0) but 1.0 is to be installed
+         orphan-tweak : Depends: gone-lib but it is not installable
+        E: Unmet dependencies. Try 'apt --fix-broken install' with no packages (or specify a solution).
+        """
+        let found = AptDiagnostics.diagnose(output)
+        XCTAssertEqual(found.map(\.id), ["broken-installed"])
+        XCTAssertEqual(found.first?.fix, .fixBroken)
+        // A package that cannot be installed, on a device that is not broken.
+        let unmet = """
+        The following packages have unmet dependencies:
+         com.example.b : Depends: com.example.c (>= 2.0) but it is not going to be installed
+        E: Unable to correct problems, you have held broken packages.
+        """
+        XCTAssertEqual(ids(unmet), ["unmet-dependencies"])
     }
 
     // What apt printed on the iPhone 14 Pro Max when one source's index had
