@@ -489,7 +489,7 @@ struct GridLineRow<Item: Identifiable, Row: View>: View {
 
 /// Rows grouped under the first letter of their names, as Contacts groups
 /// names: each group a card under its letter. sections: the groups
-/// (LetterIndex.sections); nil for one card, as a short or filtered list is
+/// (LetterIndex.sections); nil for one card, as a filtered list is
 /// shown. LetterIndexBar, on the side of the scroll view, jumps to a group.
 struct LetterCardRows<Item: Identifiable, Row: View>: View {
     let items: [Item]

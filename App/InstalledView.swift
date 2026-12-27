@@ -115,6 +115,11 @@ struct InstalledView: View {
             // Z and is not filtered.
             let sections = query.isEmpty && order == .name ? LetterIndex.sections(of: shown.map(\.name)) : []
             let grouped = LetterIndex.worthIndexing(count: shown.count, sections: sections) ? sections : nil
+            // Newest first is not by letter, so there the index shows the
+            // letters of the list from A to Z, and a letter turns the order
+            // to A to Z and goes to it. The packages come by name.
+            let byName = query.isEmpty && order == .newest ? LetterIndex.sections(of: packages.map(\.name)) : []
+            let index = grouped ?? (LetterIndex.worthIndexing(count: packages.count, sections: byName) ? byName : nil)
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 8) {
@@ -132,11 +137,25 @@ struct InstalledView: View {
                         CardFooter(text: footer(shown: shown.count, total: packages.count))
                     }
                     .padding(.leading, 16)
-                    .padding(.trailing, grouped == nil ? 16 : LetterIndexBar.room)
+                    .padding(.trailing, index == nil ? 16 : LetterIndexBar.room)
                     .padding(.vertical, 8)
                     .pageColumn()
                 }
-                .letterIndex(grouped, proxy: proxy)
+                .overlay(alignment: .trailing) {
+                    if let index {
+                        LetterIndexBar(sections: index) { number in
+                            if order == .name {
+                                proxy.scrollTo(LetterIndexBar.anchor(number), anchor: .top)
+                            } else {
+                                order = .name
+                                // Once the list is laid out from A to Z.
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                                    proxy.scrollTo(LetterIndexBar.anchor(number), anchor: .top)
+                                }
+                            }
+                        }
+                    }
+                }
             }
             .background(WallBackground())
             .searchable(text: $query, prompt: "Name, identifier or author")

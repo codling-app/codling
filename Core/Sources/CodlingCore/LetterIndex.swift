@@ -11,8 +11,9 @@ public enum LetterIndex {
         String(UnicodeScalar($0))
     }
 
-    /// A list shorter than this, or with only one letter, has no index.
-    public static let minimumCount = 30
+    /// A list shorter than this has no index: every list with a name has
+    /// one, so that every source's packages are laid out alike.
+    public static let minimumCount = 1
 
     /// The letter a name is grouped under: its first letter, upper case and
     /// without accents ("éclair" is under E), or "#" for a digit, a symbol or
@@ -72,9 +73,10 @@ public enum LetterIndex {
         return sections
     }
 
-    /// Whether a list is long enough, and has letters enough, for the index.
+    /// Whether a list gets the index: any list with a name in it, short or
+    /// long, so that every source shows its packages the same way.
     public static func worthIndexing(count: Int, sections: [Section]) -> Bool {
-        count >= minimumCount && Set(sections.map(\.letter)).count >= 2
+        count >= minimumCount && !sections.isEmpty
     }
 
     /// The section a letter of the index goes to: the first under that
