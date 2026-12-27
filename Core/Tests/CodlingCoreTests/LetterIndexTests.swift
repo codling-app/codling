@@ -52,10 +52,13 @@ final class LetterIndexTests: XCTestCase {
     func testWorthIndexing() {
         let many = (0..<40).map { $0 < 20 ? "Alpha \($0)" : "Beta \($0)" }
         XCTAssertTrue(LetterIndex.worthIndexing(count: many.count, sections: LetterIndex.sections(of: many)))
-        let few = Array(many.prefix(10)) + Array(many.suffix(10))
-        XCTAssertFalse(LetterIndex.worthIndexing(count: few.count, sections: LetterIndex.sections(of: few)))
-        let oneLetter = (0..<40).map { "Alpha \($0)" }
-        XCTAssertFalse(LetterIndex.worthIndexing(count: oneLetter.count, sections: LetterIndex.sections(of: oneLetter)))
+        // Short lists, and lists under one letter, get it too, as every
+        // source's packages are laid out alike.
+        let few = ["Burrow", "Codling", "Ultra Live Widgets"]
+        XCTAssertTrue(LetterIndex.worthIndexing(count: few.count, sections: LetterIndex.sections(of: few)))
+        let oneLetter = (0..<3).map { "Alpha \($0)" }
+        XCTAssertTrue(LetterIndex.worthIndexing(count: oneLetter.count, sections: LetterIndex.sections(of: oneLetter)))
+        XCTAssertFalse(LetterIndex.worthIndexing(count: 0, sections: LetterIndex.sections(of: [])))
     }
 
     func testLetterAtAHeight() {

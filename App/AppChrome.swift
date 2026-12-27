@@ -313,7 +313,15 @@ private struct FloatingTabBarSpace: ViewModifier {
     @Environment(\.verticalSizeClass) private var verticalSize
 
     func body(content: Content) -> some View {
-        content.background(TabBarRoom(room: FloatingTabBar.height(compact: verticalSize == .compact) + 6 + extra))
+        let spaced = content.background(TabBarRoom(room: FloatingTabBar.height(compact: verticalSize == .compact) + 6 + extra))
+        // iPadOS 18 draws the system tab bar at the top of the window, and
+        // SwiftUI shows it again whenever it updates the tab view unless
+        // each tab asks for it hidden.
+        if #available(iOS 16, *) {
+            spaced.toolbar(.hidden, for: .tabBar)
+        } else {
+            spaced
+        }
     }
 }
 
@@ -359,7 +367,13 @@ private struct TabBarRoom: UIViewControllerRepresentable {
             while let parent = controller.parent, !(parent is UITabBarController) {
                 controller = parent
             }
-            guard controller.parent is UITabBarController else { return }
+            guard let tabs = controller.parent as? UITabBarController else { return }
+            // iPadOS 18 draws the system tab bar as a bar at the top of the
+            // window, which hiding UITabBar does not reach: left alone it
+            // showed as an empty bar above every page.
+            if #available(iOS 18, *), !tabs.isTabBarHidden {
+                tabs.setTabBarHidden(true, animated: false)
+            }
             let room = self.room
             if controller.additionalSafeAreaInsets.bottom != room {
                 UIView.animate(withDuration: 0.3) {
@@ -377,7 +391,10 @@ struct CardRows<Item: Identifiable, Row: View>: View {
     let items: [Item]
     /// Where the line between rows starts, past the icon.
     var dividerInset: CGFloat = 70
+    /// For package lists: rows side by side on an iPad (RowGrid).
+    var grid = false
     @ViewBuilder let row: (Item) -> Row
+    @Environment(\.columnWidth) private var columnWidth
 
     /// Past this many rows the card is drawn row by row (CardSlice), so
     /// that scrolling draws only the rows on screen; one card around
@@ -385,7 +402,25 @@ struct CardRows<Item: Identifiable, Row: View>: View {
     static var slicedFrom: Int { 21 }
 
     var body: some View {
-        if items.count >= Self.slicedFrom {
+        let columns = grid ? RowGrid.columns(in: columnWidth) : 1
+        if columns > 1 {
+            let lines = GridLine.lines(of: items, by: columns)
+            if lines.count >= Self.slicedFrom {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
+                        SlicedRow(first: index == 0, last: index == lines.count - 1, dividerInset: dividerInset) {
+                            GridLineRow(items: line.items, columns: columns, row: row)
+                        }
+                    }
+                }
+            } else {
+                Card(padding: 0) {
+                    DividedRows(items: lines, dividerInset: dividerInset) { line in
+                        GridLineRow(items: line.items, columns: columns, row: row)
+                    }
+                }
+            }
+        } else if items.count >= Self.slicedFrom {
             LazyVStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     SlicedRow(first: index == 0, last: index == items.count - 1, dividerInset: dividerInset) {
@@ -401,18 +436,73 @@ struct CardRows<Item: Identifiable, Row: View>: View {
     }
 }
 
+/// Package rows side by side on an iPad, as Sileo lays out its package
+/// lists there: as many across the card as fit at least minimumWidth points
+/// wide each, three or four on a 12.9-inch iPad. One to a line on an
+/// iPhone, and wherever the column is not measured, as in a sheet.
+enum RowGrid {
+    static let minimumWidth: CGFloat = 300
+
+    /// width: the page's column (EnvironmentValues.columnWidth), its
+    /// margins included; besides: room the list leaves at its side, as for
+    /// the letter index.
+    static func columns(in width: CGFloat?, besides: CGFloat = 0) -> Int {
+        guard PageLayout.fillsWindow, let width else { return 1 }
+        return max(1, Int((width - 32 - besides) / minimumWidth))
+    }
+}
+
+/// One line of a grid of rows: up to as many items as there are columns.
+struct GridLine<Item: Identifiable>: Identifiable {
+    let items: [Item]
+    var id: Item.ID { items[0].id }
+
+    static func lines(of items: [Item], by columns: Int) -> [GridLine] {
+        stride(from: 0, to: items.count, by: max(1, columns)).map {
+            GridLine(items: Array(items[$0..<min($0 + columns, items.count)]))
+        }
+    }
+}
+
+/// A line's rows side by side, each as wide as a column and as tall as the
+/// tallest of them; the columns a short last line leaves are empty.
+struct GridLineRow<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    let columns: Int
+    let row: (Item) -> Row
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(items) { item in
+                row(item)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }
+            ForEach(0..<max(0, columns - items.count), id: \.self) { _ in
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 0)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// Rows grouped under the first letter of their names, as Contacts groups
 /// names: each group a card under its letter. sections: the groups
-/// (LetterIndex.sections); nil for one card, as a short or filtered list is
+/// (LetterIndex.sections); nil for one card, as a filtered list is
 /// shown. LetterIndexBar, on the side of the scroll view, jumps to a group.
 struct LetterCardRows<Item: Identifiable, Row: View>: View {
     let items: [Item]
     let sections: [LetterIndex.Section]?
     var dividerInset: CGFloat = 70
+    /// For package lists: rows side by side on an iPad (RowGrid).
+    var grid = false
     @ViewBuilder let row: (Item) -> Row
+    @Environment(\.columnWidth) private var columnWidth
 
     var body: some View {
         if let sections {
+            let columns = grid ? RowGrid.columns(in: columnWidth, besides: LetterIndexBar.room) : 1
             // One lazy stack for every group, so that a long list draws only
             // the rows on screen.
             LazyVStack(spacing: 0) {
@@ -421,16 +511,27 @@ struct LetterCardRows<Item: Identifiable, Row: View>: View {
                         .padding(.top, number == 0 ? 0 : 14)
                         .padding(.bottom, 6)
                         .id(LetterIndexBar.anchor(number))
-                    ForEach(section.range, id: \.self) { index in
-                        SlicedRow(first: index == section.range.lowerBound, last: index == section.range.upperBound - 1,
-                                  dividerInset: dividerInset) {
-                            row(items[index])
+                    if columns > 1 {
+                        ForEach(Array(stride(from: section.range.lowerBound, to: section.range.upperBound, by: columns)),
+                                id: \.self) { start in
+                            let end = min(start + columns, section.range.upperBound)
+                            SlicedRow(first: start == section.range.lowerBound, last: end == section.range.upperBound,
+                                      dividerInset: dividerInset) {
+                                GridLineRow(items: Array(items[start..<end]), columns: columns, row: row)
+                            }
+                        }
+                    } else {
+                        ForEach(section.range, id: \.self) { index in
+                            SlicedRow(first: index == section.range.lowerBound, last: index == section.range.upperBound - 1,
+                                      dividerInset: dividerInset) {
+                                row(items[index])
+                            }
                         }
                     }
                 }
             }
         } else {
-            CardRows(items: items, dividerInset: dividerInset, row: row)
+            CardRows(items: items, dividerInset: dividerInset, grid: grid, row: row)
         }
     }
 }
@@ -661,9 +762,32 @@ struct SliceEdge: Shape {
 struct DividedRows<Item: Identifiable, Row: View>: View {
     let items: [Item]
     var dividerInset: CGFloat = 70
+    /// For package lists: rows side by side on an iPad (RowGrid).
+    var grid = false
     @ViewBuilder let row: (Item) -> Row
+    @Environment(\.columnWidth) private var columnWidth
 
     var body: some View {
+        let columns = grid ? RowGrid.columns(in: columnWidth) : 1
+        if columns > 1 {
+            let lines = GridLine.lines(of: items, by: columns)
+            LazyVStack(spacing: 0) {
+                ForEach(lines) { line in
+                    GridLineRow(items: line.items, columns: columns, row: row)
+                        .overlay(alignment: .top) {
+                            if line.id != lines.first?.id {
+                                Divider()
+                                    .padding(.leading, dividerInset)
+                            }
+                        }
+                }
+            }
+        } else {
+            rows
+        }
+    }
+
+    private var rows: some View {
         LazyVStack(spacing: 0) {
             ForEach(items) { item in
                 row(item)
@@ -738,22 +862,27 @@ struct ToolNote: View {
 extension View {
     /// Tool cards in a column of moderate width, centered on wide screens.
     func toolColumn() -> some View {
-        frame(maxWidth: 380)
+        frame(maxWidth: PageLayout.toolWidth)
             .frame(maxWidth: .infinity)
     }
 }
 
 // MARK: Wide windows
 
-/// How wide pages get. On an iPad, or an iPhone on its side, a page's cards
-/// and rows stay in a column in the middle of the window instead of
-/// stretching across it; on an iPhone held upright the column is the
-/// window.
+/// How wide pages get. On an iPad, pages, sheets and their cards fill the
+/// window, the larger screens too, with only their margins at the sides. On
+/// an iPhone on its side, a page's cards and rows stay in a column in the
+/// middle of the window instead of stretching across it; on an iPhone held
+/// upright the column is the window.
 enum PageLayout {
+    /// Whether pages fill the window: on an iPad.
+    static let fillsWindow = UIDevice.current.userInterfaceIdiom == .pad
     /// Lists and cards, padding included.
-    static let readableWidth: CGFloat = 760
+    static let readableWidth: CGFloat = fillsWindow ? .infinity : 760
     /// A package's page, padding included.
-    static let packageWidth: CGFloat = 592
+    static let packageWidth: CGFloat = fillsWindow ? .infinity : 592
+    /// The cards of a tool's page or sheet, such as Burrow's or the queue's.
+    static let toolWidth: CGFloat = fillsWindow ? .infinity : 380
     /// What views size themselves by before the column has been measured.
     static let assumedWidth: CGFloat = 390
 }

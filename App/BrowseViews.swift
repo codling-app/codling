@@ -316,7 +316,7 @@ struct PackageListView: View {
             ScrollView {
                 VStack(spacing: 8) {
                     if !shown.isEmpty {
-                        LetterCardRows(items: shown, sections: grouped, dividerInset: 72) { package in
+                        LetterCardRows(items: shown, sections: grouped, dividerInset: 72, grid: true) { package in
                             NavigationLink(destination: PackageView(source: source, identifier: package.package, summary: package)) {
                                 CatalogCardRow(package: package, source: source, showSource: false)
                             }
@@ -447,7 +447,7 @@ struct SearchView: View {
                             sources.info(for: package.source).map { SearchRow(package: package, info: $0) }
                         }
                         if !rows.isEmpty {
-                            CardRows(items: rows, dividerInset: 72) { row in
+                            CardRows(items: rows, dividerInset: 72, grid: true) { row in
                                 NavigationLink(destination: PackageView(source: row.info, identifier: row.package.package,
                                                                         summary: row.package)) {
                                     SearchResultRow(package: row.package, source: row.info,
