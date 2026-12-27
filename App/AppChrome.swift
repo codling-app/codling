@@ -738,22 +738,27 @@ struct ToolNote: View {
 extension View {
     /// Tool cards in a column of moderate width, centered on wide screens.
     func toolColumn() -> some View {
-        frame(maxWidth: 380)
+        frame(maxWidth: PageLayout.toolWidth)
             .frame(maxWidth: .infinity)
     }
 }
 
 // MARK: Wide windows
 
-/// How wide pages get. On an iPad, or an iPhone on its side, a page's cards
-/// and rows stay in a column in the middle of the window instead of
-/// stretching across it; on an iPhone held upright the column is the
-/// window.
+/// How wide pages get. On an iPad, pages, sheets and their cards fill the
+/// window, the larger screens too, with only their margins at the sides. On
+/// an iPhone on its side, a page's cards and rows stay in a column in the
+/// middle of the window instead of stretching across it; on an iPhone held
+/// upright the column is the window.
 enum PageLayout {
+    /// Whether pages fill the window: on an iPad.
+    static let fillsWindow = UIDevice.current.userInterfaceIdiom == .pad
     /// Lists and cards, padding included.
-    static let readableWidth: CGFloat = 760
+    static let readableWidth: CGFloat = fillsWindow ? .infinity : 760
     /// A package's page, padding included.
-    static let packageWidth: CGFloat = 592
+    static let packageWidth: CGFloat = fillsWindow ? .infinity : 592
+    /// The cards of a tool's page or sheet, such as Burrow's or the queue's.
+    static let toolWidth: CGFloat = fillsWindow ? .infinity : 380
     /// What views size themselves by before the column has been measured.
     static let assumedWidth: CGFloat = 390
 }
