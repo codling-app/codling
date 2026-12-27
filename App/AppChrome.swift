@@ -313,7 +313,15 @@ private struct FloatingTabBarSpace: ViewModifier {
     @Environment(\.verticalSizeClass) private var verticalSize
 
     func body(content: Content) -> some View {
-        content.background(TabBarRoom(room: FloatingTabBar.height(compact: verticalSize == .compact) + 6 + extra))
+        let spaced = content.background(TabBarRoom(room: FloatingTabBar.height(compact: verticalSize == .compact) + 6 + extra))
+        // iPadOS 18 draws the system tab bar at the top of the window, and
+        // SwiftUI shows it again whenever it updates the tab view unless
+        // each tab asks for it hidden.
+        if #available(iOS 16, *) {
+            spaced.toolbar(.hidden, for: .tabBar)
+        } else {
+            spaced
+        }
     }
 }
 
