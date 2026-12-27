@@ -359,7 +359,13 @@ private struct TabBarRoom: UIViewControllerRepresentable {
             while let parent = controller.parent, !(parent is UITabBarController) {
                 controller = parent
             }
-            guard controller.parent is UITabBarController else { return }
+            guard let tabs = controller.parent as? UITabBarController else { return }
+            // iPadOS 18 draws the system tab bar as a bar at the top of the
+            // window, which hiding UITabBar does not reach: left alone it
+            // showed as an empty bar above every page.
+            if #available(iOS 18, *), !tabs.isTabBarHidden {
+                tabs.setTabBarHidden(true, animated: false)
+            }
             let room = self.room
             if controller.additionalSafeAreaInsets.bottom != room {
                 UIView.animate(withDuration: 0.3) {
