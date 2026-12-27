@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Delete finished branches
+
+on:
+  workflow_dispatch:
+    inputs:
+      delete:
+        description: Delete them (otherwise only list them)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  branches:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Delete finished branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DELETE: ${{ inputs.delete }}
+        run: scripts/delete-merged-branches.sh
