@@ -256,7 +256,7 @@ struct ArrivalsCard: View {
                     .accessibilityAddTraits(.isHeader)
                 Divider()
                     .padding(.leading, 16)
-                DividedRows(items: day.rows, dividerInset: 72) { row in
+                DividedRows(items: day.rows, dividerInset: 72, grid: true) { row in
                     NavigationLink(destination: PackageView(source: row.info, identifier: row.arrival.package.package,
                                                             summary: row.arrival.package)) {
                         CompactPackageRow(package: row.arrival.package, source: row.info,
@@ -500,7 +500,7 @@ struct CategoryPackagesView: View {
                 VStack(spacing: 8) {
                     if let packages {
                         if !rows.isEmpty {
-                            LetterCardRows(items: rows, sections: grouped, dividerInset: 72) { row in
+                            LetterCardRows(items: rows, sections: grouped, dividerInset: 72, grid: true) { row in
                                 NavigationLink(destination: PackageView(source: row.info, identifier: row.package.package,
                                                                         summary: row.package)) {
                                     CatalogCardRow(package: row.package, source: row.info, showSource: true)

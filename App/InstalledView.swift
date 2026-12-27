@@ -122,7 +122,7 @@ struct InstalledView: View {
                             updatesSection
                         }
                         if !shown.isEmpty {
-                            LetterCardRows(items: shown, sections: grouped) { package in
+                            LetterCardRows(items: shown, sections: grouped, grid: true) { package in
                                 NavigationLink(destination: InstalledPackagePage(package: package)) {
                                     PackageRow(package: package)
                                 }
@@ -153,7 +153,7 @@ struct InstalledView: View {
         }
         if !rows.isEmpty {
             CardHeading(title: rows.count == 1 ? "1 Update" : "\(rows.count) Updates", symbol: "arrow.down.circle")
-            CardRows(items: rows, dividerInset: 72) { row in
+            CardRows(items: rows, dividerInset: 72, grid: true) { row in
                 NavigationLink(destination: PackageView(source: row.info, identifier: row.package.package, summary: row.package)) {
                     CompactPackageRow(package: row.package, source: row.info,
                                       status: model.version(of: row.package.package)
