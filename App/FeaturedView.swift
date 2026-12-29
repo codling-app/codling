@@ -145,13 +145,7 @@ struct FeaturedView: View {
             .background(WallBackground())
             .navigationTitle("Featured")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                // The welcome card is the page's title.
-                ToolbarItem(placement: .principal) {
-                    Text("")
-                        .accessibilityHidden(true)
-                }
-            }
+            .modifier(WelcomeTitle())
             .systemButton()
             .refreshable {
                 await sources.refresh(force: false)
@@ -390,6 +384,38 @@ struct ArrivalDay: Identifiable {
             }
         }
         return days
+    }
+}
+
+/// The welcome card is the page's title, and the bar shows none, except
+/// in a regular-width window on an iPhone, as on an iPhone Duo open, where
+/// the bar shows "Featured", as Installed shows its title there: with no
+/// title, the iPhone Duo open upright drew the welcome card under the
+/// bar's System button and the clock. An iPad keeps the card as the only
+/// title: with iOS 26 its tab bar takes the middle of the bar.
+private struct WelcomeTitle: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var horizontalSize
+
+    func body(content: Content) -> some View {
+        // A toolbar item under a condition needs iOS 16; iOS 15 keeps the
+        // card as the only title.
+        if #available(iOS 16, *) {
+            let titled = horizontalSize == .regular && !PageLayout.isPad
+            content.toolbar {
+                if !titled {
+                    noTitle
+                }
+            }
+        } else {
+            content.toolbar { noTitle }
+        }
+    }
+
+    private var noTitle: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            Text("")
+                .accessibilityHidden(true)
+        }
     }
 }
 

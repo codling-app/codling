@@ -2,27 +2,40 @@
 
 Codling runs on every iPhone and iPad it can be installed on: an A12 chip or
 newer (the package refuses older ones), from the 4.7-inch iPhone SE to the
-13-inch iPad Pro, upright and on its side, and on an iPad in Split View,
-Slide Over and Stage Manager windows.
+13-inch iPad Pro, upright and on its side, on an iPad in Split View, Slide
+Over and Stage Manager windows, and on the iPhone Duo closed and open.
 
 ## How the layout adapts
 
 Codling lays pages out by the size of its window, never the screen's: on an
 iPad the window can be a third of the screen.
 
-- **A column in the middle.** Every page keeps its cards and rows in a
-  column at most 760 points wide, padding included, and a package's page at
-  most 592 (`PageLayout` in `App/AppChrome.swift`). On an iPhone held upright
-  the column is the window. On an iPad, or an iPhone on its side, the column
-  stays in the middle instead of stretching across the window.
-- **Sources in two columns.** In a regular-width window, as on an iPad or
-  an iPhone Pro Max on its side, Sources shows the list of sources beside
-  the page of the source chosen, All Packages to begin with, as Sileo does
-  on an iPad. Both columns stay on screen, upright too.
+- **Filling the window.** On an iPad, and on an iPhone in a window at least
+  600 points both wide and tall, which is the iPhone Duo open, upright or on
+  its side, pages, sheets and their cards fill the window, with only their
+  margins at the sides (`PageLayout` in `App/AppChrome.swift`, from the
+  window's size that `WindowShape` keeps). Package lists there lay their
+  rows side by side, as many across as fit at least 300 points wide each.
+- **A column in the middle.** Elsewhere, every page keeps its cards and rows
+  in a column at most 760 points wide, padding included, a package's page at
+  most 592 and a tool's cards, such as the queue's, at most 380. On an
+  iPhone held upright, or the iPhone Duo closed, the column is the window.
+  On an iPhone on its side, which is wide but at most 440 points tall, the
+  column stays in the middle instead of stretching across the window.
+- **Sources in two columns.** In a regular-width window at least 700 points
+  wide, as on an iPad, an iPhone Pro Max on its side or the iPhone Duo open
+  on its side, Sources shows the list of sources beside the page of the
+  source chosen, All Packages to begin with, as Sileo does on an iPad. Both
+  columns stay on screen, upright too. The iPhone Duo open upright, 669
+  points wide, shows one column, where two would cut the sources' names.
 - **Titles.** Over a centered column, in a regular-width window, Installed
   shows its title in the middle of the navigation bar instead of as a large
   title at the left edge. On an iPad with iOS 26 it keeps the large title,
-  since the tab bar takes the middle of the bar there.
+  since the tab bar takes the middle of the bar there. Featured's welcome
+  card is its title, with none in the bar, except in a regular-width window
+  on an iPhone, as on the iPhone Duo open, where the bar shows "Featured":
+  with no title there, the iPhone Duo open upright drew the card under the
+  bar's buttons and the clock.
 - **Sizes from the column.** Featured's banners, a source's banners and a
   depiction's screenshots are sized from the column's measured width.
   Featured shows two banners across on an iPhone and more where each can be

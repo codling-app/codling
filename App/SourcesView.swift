@@ -104,8 +104,7 @@ struct SourcesView: View {
                 }
                 .listStyle(.insetGrouped)
                 .hiddenListBackground()
-                .frame(maxWidth: PageLayout.readableWidth)
-                .frame(maxWidth: .infinity)
+                .windowColumn(maxWidth: PageLayout.readableWidth)
                 .background(WallBackground())
                 .refreshable { await model.refresh(force: false) }
                 .environment(\.editMode, $editMode)
@@ -117,13 +116,19 @@ struct SourcesView: View {
     }
 
     @Environment(\.horizontalSizeClass) private var horizontalSize
+    @ObservedObject private var window = WindowShape.shared
 
-    /// One column on an iPhone. In a regular-width window, as Sileo does on
-    /// an iPad, the sources stay beside the page of the source chosen: All
-    /// Packages to begin with.
+    /// One column on an iPhone. In a regular-width window at least
+    /// PageLayout.splitWidth wide, as Sileo does on an iPad, the sources
+    /// stay beside the page of the source chosen: All Packages to begin
+    /// with. Before the window is measured, its size class decides.
+    private var split: Bool {
+        horizontalSize == .regular && (window.size == .zero || window.size.width >= PageLayout.splitWidth)
+    }
+
     @ViewBuilder
     private var navigation: some View {
-        if horizontalSize == .regular {
+        if split {
             NavigationView {
                 sourcesPage
                     .background(SplitColumnsShown())
