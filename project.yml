@@ -30,6 +30,7 @@ targets:
       base:
         PRODUCT_NAME: Codling
         PRODUCT_BUNDLE_IDENTIFIER: com.nexusjb.codling
+        CODLING_DISPLAY_NAME: Codling
         INFOPLIST_FILE: App/Info.plist
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -64,6 +65,36 @@ targets:
             -Os -Wall -Wextra -Werror \
             "$SRCROOT/Helper/codling-helper.c" "$SRCROOT/Helper/repack.c" "$SRCROOT/Helper/sha256.c" \
             -o "$TARGET_BUILD_DIR/$WRAPPER_NAME/codling-helper"
+
+  # For checking the layout on a device with no jailbreak, such as the
+  # iPhone Duo (docs/screen-sizes.md). The same app with CODLING_PREVIEW:
+  # it runs in the app sandbox, reads real sources from the internet with
+  # Preview/root standing in for /var/jb, has no root helper and installs
+  # nothing. .github/workflows/preview.yml builds it as an unsigned IPA.
+  # Never part of a package or a release.
+  CodlingPreview:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - Info.plist
+      - path: Core/Sources/CodlingCore
+      # Copied into the app as the folder "root".
+      - path: Preview/root
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_NAME: CodlingPreview
+        PRODUCT_BUNDLE_IDENTIFIER: com.nexusjb.codling.preview
+        CODLING_DISPLAY_NAME: Codling Preview
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) CODLING_PREVIEW
+        INFOPLIST_FILE: App/Info.plist
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_OBJC_BRIDGING_HEADER: App/Codling-Bridging-Header.h
+        OTHER_LDFLAGS: "-lz -lbz2 -lcompression"
 
   # Simulator only: screenshots of the main pages at every screen size
   # (ScreenshotTests/LayoutScreenshots.swift). Not part of any package.

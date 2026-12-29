@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Codling Preview: the app as an unsigned IPA, for checking the layout on a
+# device with no jailbreak, such as the iPhone Duo (docs/screen-sizes.md).
+# Started by hand, and on pull requests that change the preview build, so
+# that it keeps building. The IPA is kept for 7 days as the run's artifact
+# and is never published as a release; sign it with your own developer
+# account to install it.
+name: Preview build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/preview.yml
+      - Preview/**
+      - project.yml
+      - App/Info.plist
+      - App/Environment.swift
+      - App/SignatureCheck.swift
+      - App/EssentialsOffer.swift
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    name: Build the preview IPA
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools
+        run: brew install xcodegen
+
+      - name: Use Xcode 27
+        run: |
+          xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -iv beta | sort -V | tail -n 1)
+          if [ -z "$xcode" ]; then
+            echo "Xcode 27 is not installed on this runner. Installed:" >&2
+            ls -d /Applications/Xcode*.app >&2
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode"
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Build the preview app
+        run: |
+          xcodebuild -project Codling.xcodeproj -target CodlingPreview \
+            -configuration Release -sdk iphoneos SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Check the app
+        # The iPhone Duo lets an app fill both screens only when it was built
+        # with the iOS 27.1 SDK or later.
+        run: |
+          app=build/Release-iphoneos/CodlingPreview.app
+          sdk=$(plutil -extract DTPlatformVersion raw "$app/Info.plist")
+          id=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
+          name=$(plutil -extract CFBundleDisplayName raw "$app/Info.plist")
+          echo "$name ($id), built with the iOS $sdk SDK"
+          test "$id" = com.nexusjb.codling.preview
+          test "$name" = "Codling Preview"
+          test -f "$app/root/etc/apt/sources.list.d/preview.sources"
+          test -f "$app/root/var/lib/dpkg/status"
+          test ! -e "$app/codling-helper"
+          if ! python3 -I -c 'import sys; v = tuple(int(p) for p in sys.argv[1].split(".")); sys.exit(v < (27, 1))' "$sdk"; then
+            echo "The iPhone Duo needs the iOS 27.1 SDK or later; this build has $sdk." >&2
+            exit 1
+          fi
+
+      - name: Make the IPA
+        run: |
+          mkdir -p ipa/Payload
+          cp -R build/Release-iphoneos/CodlingPreview.app ipa/Payload/
+          (cd ipa && zip -qry ../Codling-Preview.ipa Payload)
+          shasum -a 256 Codling-Preview.ipa
+
+      # Not zipped, so the IPA downloads as it is; the artifact takes the
+      # file's name.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Codling-Preview.ipa
+          archive: false
+          retention-days: 7
+          if-no-files-found: error

@@ -65,3 +65,25 @@ iOS 18, which draw Codling's own tab bar, and iPhone 17 Pro Max and iPad Pro
 | 2026-11-21 | All nine simulators, before the changes above | On iPads every page stretched across the window and the tab bar ran from edge to edge; on an iPhone on its side the tab bar took a third of the height |
 | 2026-11-21 | All nine simulators, after them | Pages in a centered column on iPads, the tab bar at most 520 points wide and 50 high on an iPhone on its side; iPhones held upright unchanged |
 | 2026-11-21 | Sources in two columns: iPad mini and iPad (10th generation) upright, iPad Pro 13-inch on its side (iOS 18 and 26), iPhone 17 Pro Max on its side | The sources beside All Packages, and a package opened beside them, upright too |
+
+## Checking on a device with no jailbreak
+
+Some screens have no simulator, or need a real device to judge, such as the
+iPhone Duo closed and open. The [Preview build
+workflow](../.github/workflows/preview.yml), started by hand and on pull
+requests that change the preview build, makes **Codling Preview**
+(`com.nexusjb.codling.preview`): the same app, built with Xcode 27 for
+running in the app sandbox. It checks that the SDK is iOS 27.1 or later,
+since the iPhone Duo lets an app fill both screens only then, and keeps
+`Codling-Preview.ipa` as the run's artifact for 7 days, not zipped. It is never
+published as a release or a package.
+
+- `Preview/root` stands in for /var/jb: the four sources of the layout
+  screenshots and their short dpkg status file. Codling Preview reads the
+  sources from the internet. The sandbox cannot start gpgv, so they say
+  `Trusted: yes` and show as trusted without a signature.
+- It has no root helper and installs nothing: anything that needs root ends
+  with the helper's error, and the essentials are never offered.
+- The IPA is not signed. Sign it with your own developer account, with the
+  tool you use for that, and install it on your device. Signing keys never go
+  into the repository or the workflow.

@@ -110,6 +110,13 @@ struct SignatureCheck {
     }
 
     private func run(source: Source, arguments: [String]) throws -> Signature {
+        #if CODLING_PREVIEW
+        // The preview build runs in the app sandbox, which cannot start gpgv.
+        // Its sources (Preview/root) say Trusted: yes, as apt allows, and
+        // show as trusted without a signature; nothing is installed from
+        // them.
+        return .unsigned
+        #else
         guard FileManager.default.isExecutableFile(atPath: gpgv) else {
             throw SignatureError.gpgvMissing
         }
@@ -150,6 +157,7 @@ struct SignatureCheck {
         }
         let errors = String(decoding: result.errors, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         throw SignatureError.gpgvFailed(errors.isEmpty ? "exit status \(result.status)" : errors)
+        #endif
     }
 
     /// The text of a clearsigned message, without the armor and dash-escaping.

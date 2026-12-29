@@ -4,8 +4,9 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
+	<!-- Codling; Codling Preview in the preview build (project.yml). -->
 	<key>CFBundleDisplayName</key>
-	<string>Codling</string>
+	<string>$(CODLING_DISPLAY_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
