@@ -395,6 +395,7 @@ struct CardRows<Item: Identifiable, Row: View>: View {
     var grid = false
     @ViewBuilder let row: (Item) -> Row
     @Environment(\.columnWidth) private var columnWidth
+    @Environment(\.columnFills) private var columnFills
 
     /// Past this many rows the card is drawn row by row (CardSlice), so
     /// that scrolling draws only the rows on screen; one card around
@@ -402,7 +403,7 @@ struct CardRows<Item: Identifiable, Row: View>: View {
     static var slicedFrom: Int { 21 }
 
     var body: some View {
-        let columns = grid ? RowGrid.columns(in: columnWidth) : 1
+        let columns = grid ? RowGrid.columns(in: columnWidth, fills: columnFills) : 1
         if columns > 1 {
             let lines = GridLine.lines(of: items, by: columns)
             if lines.count >= Self.slicedFrom {
@@ -444,10 +445,11 @@ enum RowGrid {
     static let minimumWidth: CGFloat = 300
 
     /// width: the page's column (EnvironmentValues.columnWidth), its
-    /// margins included; besides: room the list leaves at its side, as for
-    /// the letter index.
-    static func columns(in width: CGFloat?, besides: CGFloat = 0) -> Int {
-        guard PageLayout.fillsWindow, let width else { return 1 }
+    /// margins included; fills: whether that column fills the window
+    /// (EnvironmentValues.columnFills); besides: room the list leaves at its
+    /// side, as for the letter index.
+    static func columns(in width: CGFloat?, fills: Bool, besides: CGFloat = 0) -> Int {
+        guard fills, let width else { return 1 }
         return max(1, Int((width - 32 - besides) / minimumWidth))
     }
 }
@@ -499,10 +501,11 @@ struct LetterCardRows<Item: Identifiable, Row: View>: View {
     var grid = false
     @ViewBuilder let row: (Item) -> Row
     @Environment(\.columnWidth) private var columnWidth
+    @Environment(\.columnFills) private var columnFills
 
     var body: some View {
         if let sections {
-            let columns = grid ? RowGrid.columns(in: columnWidth, besides: LetterIndexBar.room) : 1
+            let columns = grid ? RowGrid.columns(in: columnWidth, fills: columnFills, besides: LetterIndexBar.room) : 1
             // One lazy stack for every group, so that a long list draws only
             // the rows on screen.
             LazyVStack(spacing: 0) {
@@ -766,9 +769,10 @@ struct DividedRows<Item: Identifiable, Row: View>: View {
     var grid = false
     @ViewBuilder let row: (Item) -> Row
     @Environment(\.columnWidth) private var columnWidth
+    @Environment(\.columnFills) private var columnFills
 
     var body: some View {
-        let columns = grid ? RowGrid.columns(in: columnWidth) : 1
+        let columns = grid ? RowGrid.columns(in: columnWidth, fills: columnFills) : 1
         if columns > 1 {
             let lines = GridLine.lines(of: items, by: columns)
             LazyVStack(spacing: 0) {
@@ -862,29 +866,103 @@ struct ToolNote: View {
 extension View {
     /// Tool cards in a column of moderate width, centered on wide screens.
     func toolColumn() -> some View {
-        frame(maxWidth: PageLayout.toolWidth)
+        windowColumn(maxWidth: PageLayout.toolWidth)
+    }
+
+    /// Centered at most maxWidth wide, or as wide as the window where pages
+    /// fill it (PageLayout); unlike pageColumn, nothing is measured.
+    func windowColumn(maxWidth: CGFloat) -> some View {
+        modifier(WindowColumn(maxWidth: maxWidth))
+    }
+}
+
+private struct WindowColumn: ViewModifier {
+    let maxWidth: CGFloat
+    @ObservedObject private var window = WindowShape.shared
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: PageLayout.fills(window.size) ? .infinity : maxWidth)
             .frame(maxWidth: .infinity)
     }
 }
 
 // MARK: Wide windows
 
-/// How wide pages get. On an iPad, pages, sheets and their cards fill the
-/// window, the larger screens too, with only their margins at the sides. On
-/// an iPhone on its side, a page's cards and rows stay in a column in the
-/// middle of the window instead of stretching across it; on an iPhone held
-/// upright the column is the window.
+/// How wide pages get. Where pages fill the window, pages, sheets and their
+/// cards are as wide as it, with only their margins at the sides: on an
+/// iPad, the larger screens too, and on an iPhone Duo open, upright or on
+/// its side. On an iPhone on its side, a page's cards and rows stay in a
+/// column in the middle of the window instead of stretching across it; on
+/// an iPhone held upright, or an iPhone Duo closed, the column is the
+/// window.
 enum PageLayout {
-    /// Whether pages fill the window: on an iPad.
-    static let fillsWindow = UIDevice.current.userInterfaceIdiom == .pad
-    /// Lists and cards, padding included.
-    static let readableWidth: CGFloat = fillsWindow ? .infinity : 760
+    static let isPad = UIDevice.current.userInterfaceIdiom == .pad
+    /// Lists and cards, padding included, where pages do not fill the
+    /// window.
+    static let readableWidth: CGFloat = 760
     /// A package's page, padding included.
-    static let packageWidth: CGFloat = fillsWindow ? .infinity : 592
+    static let packageWidth: CGFloat = 592
     /// The cards of a tool's page or sheet, such as Burrow's or the queue's.
-    static let toolWidth: CGFloat = fillsWindow ? .infinity : 380
+    static let toolWidth: CGFloat = 380
     /// What views size themselves by before the column has been measured.
     static let assumedWidth: CGFloat = 390
+    /// The shortest side of a window whose pages fill it on an iPhone. An
+    /// iPhone Duo open is at least 669 points both ways; an iPhone on its
+    /// side is wide but at most 440 points tall, and its closed screen at
+    /// most 466 points wide.
+    static let fillingSide: CGFloat = 600
+    /// The narrowest window that shows Sources beside the page of the source
+    /// chosen. An iPhone Duo open upright, 669 points wide, would leave the
+    /// sources a column too narrow for their names.
+    static let splitWidth: CGFloat = 700
+
+    /// Whether pages fill a window of this size (WindowShape): on an iPad
+    /// always, and on an iPhone in a window at least fillingSide points
+    /// wide and tall.
+    static func fills(_ window: CGSize) -> Bool {
+        isPad || min(window.width, window.height) >= fillingSide
+    }
+}
+
+/// The size of the app's window, safe areas included, which changes as an
+/// iPhone Duo opens and closes and as a device turns; set by
+/// measuringWindow() on the root view. Sheets read it too, which do not
+/// always get the environment of the view that presents them. Only
+/// updated on the main thread, by SwiftUI's layout.
+final class WindowShape: ObservableObject {
+    static let shared = WindowShape()
+    @Published private(set) var size: CGSize = .zero
+
+    func update(_ size: CGSize) {
+        if size.width > 0, size.height > 0, size != self.size {
+            self.size = size
+        }
+    }
+}
+
+private struct WindowSizeKey: PreferenceKey {
+    static var defaultValue: CGSize = .zero
+
+    static func reduce(value: inout CGSize, nextValue: () -> CGSize) {
+        let next = nextValue()
+        if next != .zero {
+            value = next
+        }
+    }
+}
+
+extension View {
+    /// Keeps WindowShape up to date with the window this view fills.
+    func measuringWindow() -> some View {
+        background(GeometryReader { proxy in
+            Color.clear.preference(key: WindowSizeKey.self, value: proxy.size)
+        }
+        .ignoresSafeArea())
+        .onPreferenceChange(WindowSizeKey.self) { size in
+            WindowShape.shared.update(size)
+        }
+    }
 }
 
 private struct ColumnWidthKey: PreferenceKey {
@@ -899,12 +977,24 @@ private struct ColumnWidthEnvironmentKey: EnvironmentKey {
     static let defaultValue: CGFloat? = nil
 }
 
+private struct ColumnFillsEnvironmentKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     /// The width of the page's column, padding included, once measured:
-    /// the window's or a split view pane's on an iPad, never the screen's.
+    /// the window's or a split view pane's where pages fill the window,
+    /// never the screen's.
     var columnWidth: CGFloat? {
         get { self[ColumnWidthEnvironmentKey.self] }
         set { self[ColumnWidthEnvironmentKey.self] = newValue }
+    }
+
+    /// Whether the page's column fills the window (PageLayout), so that
+    /// package lists can lay their rows side by side (RowGrid).
+    var columnFills: Bool {
+        get { self[ColumnFillsEnvironmentKey.self] }
+        set { self[ColumnFillsEnvironmentKey.self] = newValue }
     }
 }
 
@@ -913,11 +1003,14 @@ extension EnvironmentValues {
 private struct PageColumn: ViewModifier {
     let maxWidth: CGFloat
     @State private var width: CGFloat?
+    @ObservedObject private var window = WindowShape.shared
 
     func body(content: Content) -> some View {
+        let fills = PageLayout.fills(window.size)
         content
             .environment(\.columnWidth, width)
-            .frame(maxWidth: maxWidth)
+            .environment(\.columnFills, fills)
+            .frame(maxWidth: fills ? .infinity : maxWidth)
             .background(GeometryReader { proxy in
                 Color.clear.preference(key: ColumnWidthKey.self, value: proxy.size.width)
             })

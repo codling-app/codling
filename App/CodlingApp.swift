@@ -194,6 +194,7 @@ struct CodlingApp: App {
     var body: some Scene {
         WindowGroup {
             tabs
+                .measuringWindow()
                 .overlay { DeviceInfoOverlay(panel: devicePanel) }
                 .overlay {
                     if !launched {

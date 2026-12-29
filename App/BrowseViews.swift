@@ -507,8 +507,7 @@ struct SearchView: View {
             searchField
         }
         .padding(.bottom, 8)
-        .frame(maxWidth: PageLayout.readableWidth)
-        .frame(maxWidth: .infinity)
+        .windowColumn(maxWidth: PageLayout.readableWidth)
         .background(Palette.canvas)
     }
 
