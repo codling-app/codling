@@ -87,9 +87,12 @@ workflow](../.github/workflows/preview.yml), started by hand and on pull
 requests that change the preview build, makes **Codling Preview**
 (`com.nexusjb.codling.preview`): the same app, built with Xcode 27 for
 running in the app sandbox. It checks that the SDK is iOS 27.1 or later,
-since the iPhone Duo lets an app fill both screens only then, and keeps
-`Codling-Preview.ipa` as the run's artifact for 7 days, not zipped. It is never
-published as a release or a package.
+since the iPhone Duo lets an app fill both screens only then. Each build
+carries the run's number as its build number, which Device Info shows as
+Codling 0.1.0 (N) and the IPA's name as `Codling-Preview-N.ipa`. The IPA is
+kept for 7 days as the run's artifact, not zipped, and the newest one also in
+the draft release `codling-preview`, which only the repository's
+maintainers see. It is never published as a release or a package.
 
 - `Preview/root` stands in for /var/jb: the four sources of the layout
   screenshots and their short dpkg status file. Codling Preview reads the
