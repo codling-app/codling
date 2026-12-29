@@ -17,7 +17,7 @@ Components:
 Trusted: yes
 
 Types: deb
-URIs: https://apt.procursus.us/
-Suites: iphoneos-arm64/1900
+URIs: https://apt.procurs.us/
+Suites: 1900
 Components: main
 Trusted: yes
