@@ -17,8 +17,9 @@ enum EssentialsOffer {
     /// to be converted first (RootlessConversion) does not count.
     static func queueOnce(store: IndexStore?, installed: InstalledPackagesModel, queue: QueueModel,
                           architecture: String) async -> Bool {
-        #if targetEnvironment(simulator)
-        // Nothing installs in the simulator, which only takes screenshots.
+        #if targetEnvironment(simulator) || CODLING_PREVIEW
+        // Nothing installs in the simulator, which only takes screenshots,
+        // or in the preview build, which only shows the layout.
         return false
         #else
         let defaults = UserDefaults.standard

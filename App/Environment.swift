@@ -55,6 +55,15 @@ struct RuntimeEnvironment {
                                       jailbreakRoot: root)
         }
         #endif
+        #if CODLING_PREVIEW
+        // The preview build only, for checking the layout on a device with
+        // no jailbreak (docs/screen-sizes.md): it runs in the app sandbox,
+        // and Preview/root, copied into the app as "root", stands in for
+        // /var/jb.
+        return RuntimeEnvironment(version: version, systemVersion: UIDevice.current.systemVersion,
+                                  deviceModel: hardwareModel(), bundlePath: path, scheme: .rootless,
+                                  jailbreakRoot: path + "/root")
+        #else
         let scheme = detectScheme(bundlePath: path, fileManager: fileManager)
         return RuntimeEnvironment(
             version: version,
@@ -64,6 +73,7 @@ struct RuntimeEnvironment {
             scheme: scheme,
             jailbreakRoot: jailbreakRoot(bundlePath: path, scheme: scheme)
         )
+        #endif
     }
 
     /// Where the app is installed, written from the jailbreak root: rootless
