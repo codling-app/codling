@@ -397,14 +397,24 @@ private struct WelcomeTitle: ViewModifier {
     @Environment(\.horizontalSizeClass) private var horizontalSize
 
     func body(content: Content) -> some View {
-        let titled = horizontalSize == .regular && !PageLayout.isPad
-        content.toolbar {
-            if !titled {
-                ToolbarItem(placement: .principal) {
-                    Text("")
-                        .accessibilityHidden(true)
+        // A toolbar item under a condition needs iOS 16; iOS 15 keeps the
+        // card as the only title.
+        if #available(iOS 16, *) {
+            let titled = horizontalSize == .regular && !PageLayout.isPad
+            content.toolbar {
+                if !titled {
+                    noTitle
                 }
             }
+        } else {
+            content.toolbar { noTitle }
+        }
+    }
+
+    private var noTitle: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            Text("")
+                .accessibilityHidden(true)
         }
     }
 }
