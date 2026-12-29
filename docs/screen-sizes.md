@@ -75,7 +75,7 @@ requests that change the preview build, makes **Codling Preview**
 (`com.nexusjb.codling.preview`): the same app, built with Xcode 27 for
 running in the app sandbox. It checks that the SDK is iOS 27.1 or later,
 since the iPhone Duo lets an app fill both screens only then, and keeps
-`Codling-Preview.ipa` as the run's artifact for 7 days. It is never
+`Codling-Preview.ipa` as the run's artifact for 7 days, not zipped. It is never
 published as a release or a package.
 
 - `Preview/root` stands in for /var/jb: the four sources of the layout

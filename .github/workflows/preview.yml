@@ -89,9 +89,11 @@ jobs:
           (cd ipa && zip -qry ../Codling-Preview.ipa Payload)
           shasum -a 256 Codling-Preview.ipa
 
+      # Not zipped, so the IPA downloads as it is; the artifact takes the
+      # file's name.
       - uses: actions/upload-artifact@v7
         with:
-          name: Codling-Preview
           path: Codling-Preview.ipa
+          archive: false
           retention-days: 7
           if-no-files-found: error
