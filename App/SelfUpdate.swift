@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import Foundation
+import SwiftUI
 
 /// Whether Codling's own package was installed again while Codling was
 /// open, as when a new build is opened from Files and installed with
@@ -36,5 +36,34 @@ enum SelfUpdate {
         return now != atLaunch
     }
 
-    static let advice = "Close Codling in the app switcher and open it again to use the copy just installed."
+    static let advice = "Close Codling and open it again from the Home Screen to use the copy just installed."
+
+    /// Goes to the Home Screen and quits, so that the next launch runs the
+    /// copy just installed. An app cannot open itself again, so the user
+    /// opens it from the Home Screen.
+    @MainActor static func close() {
+        UIApplication.shared.perform(NSSelectorFromString("suspend"))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            exit(0)
+        }
+    }
+}
+
+/// Says that Codling was installed again while it was open, with a button
+/// that closes this copy. The queue shows it instead of Confirm, since this
+/// copy may work out a change with the old code, and System and the end of
+/// a change show it too.
+struct InstalledAgainCard: View {
+    var body: some View {
+        Card(padding: 14) {
+            ToolHeader(symbol: "arrow.clockwise.circle", color: .blue, title: "Codling Was Installed Again") {
+                ToolNote(text: "This copy of Codling is still the one that was open, so it may not make the next change as the new one would. \(SelfUpdate.advice)")
+            }
+            Button("Close Codling") {
+                SelfUpdate.close()
+            }
+            .buttonStyle(TintedButtonStyle())
+            .padding(.top, 12)
+        }
+    }
 }

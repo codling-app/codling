@@ -1168,11 +1168,7 @@ struct QueueView: View {
                 }
                 if succeeded {
                     if SelfUpdate.installedWhileOpen {
-                        Card(padding: 14) {
-                            ToolHeader(symbol: "arrow.clockwise.circle", color: .blue, title: "Codling Was Installed Again") {
-                                ToolNote(text: "This copy of Codling is still the one that was open, and it may not be able to make the next change. \(SelfUpdate.advice)")
-                            }
-                        }
+                        InstalledAgainCard()
                     }
                     if queue.needsRespring {
                         Card(padding: 14) {
@@ -1289,9 +1285,16 @@ private struct ReviewView: View {
     let onCancel: () -> Void
     let onConfirm: () -> Void
 
+    /// Codling was installed again while open: this copy works out the
+    /// change with the old code, so it asks to be closed instead.
+    private var installedAgain: Bool { SelfUpdate.installedWhileOpen }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
+                if installedAgain {
+                    InstalledAgainCard()
+                }
                 Card(padding: 14) {
                     ToolHeader(symbol: undoing == nil ? "checklist" : "arrow.uturn.backward",
                                color: undoing == nil ? .blue : .orange,
@@ -1324,7 +1327,7 @@ private struct ReviewView: View {
                             .padding(.top, 10)
                     }
                     VStack(spacing: 8) {
-                        if !plan.isEmpty {
+                        if !plan.isEmpty && !installedAgain {
                             Button(confirmTitle, action: onConfirm)
                                 .buttonStyle(TintedButtonStyle(color: plan.removesPackages ? .red
                                                                : plan.unauthenticated.isEmpty ? .accentColor : .orange))

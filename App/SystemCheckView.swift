@@ -30,6 +30,9 @@ struct SystemCheckView: View {
                         .padding(.bottom, 18)
 
                     VStack(spacing: 12) {
+                        if SelfUpdate.installedWhileOpen {
+                            InstalledAgainCard()
+                        }
                         Text("Tools")
                             .font(.title2.bold())
                             .frame(maxWidth: .infinity, alignment: .leading)
