@@ -3,9 +3,12 @@
 # Codling Preview: the app as an unsigned IPA, for checking the layout on a
 # device with no jailbreak, such as the iPhone Duo (docs/screen-sizes.md).
 # Started by hand, and on pull requests that change the preview build, so
-# that it keeps building. The IPA is kept for 7 days as the run's artifact
-# and is never published as a release; sign it with your own developer
-# account to install it.
+# that it keeps building. Each build carries the run's number as its build
+# number, shown as Codling 0.1.0 (N) in Device Info and in the IPA's name.
+# The IPA is kept for 7 days as the run's artifact, and the newest one also
+# in the draft release codling-preview, which only the repository's
+# maintainers see and which is never published; sign it with your own
+# developer account to install it.
 name: Preview build
 
 on:
@@ -21,7 +24,8 @@ on:
       - App/EssentialsOffer.swift
 
 permissions:
-  contents: read
+  # For the draft release.
+  contents: write
 
 concurrency:
   group: preview-${{ github.ref }}
@@ -60,6 +64,7 @@ jobs:
         run: |
           xcodebuild -project Codling.xcodeproj -target CodlingPreview \
             -configuration Release -sdk iphoneos SYMROOT="$PWD/build" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build
 
@@ -71,9 +76,11 @@ jobs:
           sdk=$(plutil -extract DTPlatformVersion raw "$app/Info.plist")
           id=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
           name=$(plutil -extract CFBundleDisplayName raw "$app/Info.plist")
-          echo "$name ($id), built with the iOS $sdk SDK"
+          build=$(plutil -extract CFBundleVersion raw "$app/Info.plist")
+          echo "$name ($id) build $build, built with the iOS $sdk SDK"
           test "$id" = com.nexusjb.codling.preview
           test "$name" = "Codling Preview"
+          test "$build" = "$GITHUB_RUN_NUMBER"
           test -f "$app/root/etc/apt/sources.list.d/preview.sources"
           test -f "$app/root/var/lib/dpkg/status"
           test ! -e "$app/codling-helper"
@@ -86,14 +93,32 @@ jobs:
         run: |
           mkdir -p ipa/Payload
           cp -R build/Release-iphoneos/CodlingPreview.app ipa/Payload/
-          (cd ipa && zip -qry ../Codling-Preview.ipa Payload)
-          shasum -a 256 Codling-Preview.ipa
+          (cd ipa && zip -qry "../Codling-Preview-$GITHUB_RUN_NUMBER.ipa" Payload)
+          shasum -a 256 "Codling-Preview-$GITHUB_RUN_NUMBER.ipa"
 
       # Not zipped, so the IPA downloads as it is; the artifact takes the
       # file's name.
       - uses: actions/upload-artifact@v7
         with:
-          path: Codling-Preview.ipa
+          path: Codling-Preview-${{ github.run_number }}.ipa
           archive: false
           retention-days: 7
           if-no-files-found: error
+
+      # A draft release is not public and creates no tag; a pull request
+      # from a fork gets no token that could write it.
+      - name: Keep the IPA in the draft release
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REF_NAME: ${{ github.head_ref || github.ref_name }}
+        run: |
+          gh api "repos/$REPO/releases" --paginate \
+            --jq '.[] | select(.draft and .tag_name == "codling-preview") | .id' |
+            while read -r id; do gh api -X DELETE "repos/$REPO/releases/$id"; done
+          notes="Codling Preview, build $GITHUB_RUN_NUMBER, of $REF_NAME ($SHA): an unsigned IPA for checking the layout on a device with no jailbreak. A draft, never published."
+          gh release create codling-preview --repo "$REPO" --draft --prerelease --target "$SHA" \
+            --title "Codling Preview $GITHUB_RUN_NUMBER" --notes "$notes" \
+            "Codling-Preview-$GITHUB_RUN_NUMBER.ipa"
