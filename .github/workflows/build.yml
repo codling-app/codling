@@ -24,6 +24,8 @@ jobs:
     runs-on: xcode-27
     permissions:
       contents: read
+      # The development builds are numbered from this workflow's runs.
+      actions: read
       id-token: write
       attestations: write
     outputs:
@@ -67,28 +69,13 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           RUN_NUMBER: ${{ github.run_number }}
+          WORKFLOW: build.yml
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           base=$(plutil -extract CFBundleShortVersionString raw build/Release-iphoneos/Codling.app/Info.plist)
-          if [ "$REF_TYPE" = tag ]; then
-            # v0.1.0 is the release; v0.1.0-rc.1 a release candidate, whose
-            # package version 0.1.0~rc.1 sorts after the development builds
-            # (0.1.0~dev.N) and before the release. Git does not allow ~ in
-            # a tag's name.
-            tag="${REF_NAME#v}"
-            release="${tag%%-*}"
-            if [ "$release" != "$tag" ]; then
-              version="$release~${tag#*-}"
-            else
-              version="$tag"
-            fi
-            if [ "$release" != "$base" ]; then
-              echo "Tag $REF_NAME does not match the app version $base" >&2
-              exit 1
-            fi
-          else
-            # Development builds sort before the release they lead up to.
-            version="$base~dev.$RUN_NUMBER"
-          fi
+          version=$(scripts/package-version.sh "$base")
+          echo "Package version: $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Package
@@ -183,7 +170,7 @@ jobs:
           cp test/SHA256SUMS test-SHA256SUMS
           gh release delete dev --repo "$REPO" --yes --cleanup-tag || true
           gh release create dev --repo "$REPO" --prerelease --latest=false --target "$SHA" \
-            --title "Development build $VERSION" --notes "$notes" \
+            --title "Beta $VERSION" --notes "$notes" \
             codling-rootless.deb codling-roothide.deb com.nexusjb.codling_*.deb SHA256SUMS \
             test/com.nexusjb.codling-test-*.deb test-SHA256SUMS
 

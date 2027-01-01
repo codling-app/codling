@@ -24,9 +24,10 @@ bundle_name=Codling
 repo=$(cd "$(dirname "$0")/.." && pwd)
 entitlements="$repo/packaging/Codling.entitlements"
 
-# Debian versions: digits and dots, with an optional ~ or + suffix for
-# development builds (for example 0.1.0~dev.42, which sorts before 0.1.0).
-if ! [[ $version =~ ^[0-9]+(\.[0-9]+){1,3}([~+][0-9A-Za-z.]+)?$ ]]; then
+# Debian versions: digits and dots, with ~ or + suffixes for release
+# candidates and the builds before them (for example 0.1.0~rc.13~beta.2,
+# which sorts after 0.1.0~rc.12 and before 0.1.0~rc.13 and 0.1.0).
+if ! [[ $version =~ ^[0-9]+(\.[0-9]+){1,3}([~+][0-9A-Za-z.]+)*$ ]]; then
   echo "Not a valid version: $version" >&2
   exit 1
 fi

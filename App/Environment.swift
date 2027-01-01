@@ -23,7 +23,7 @@ enum JailbreakScheme: Equatable {
 
 /// Facts about the device and the installation that the rest of the app builds on.
 struct RuntimeEnvironment {
-    /// The package version, such as 0.1.0~dev.6, which the packaging script
+    /// The package version, such as 0.1.0~rc.13~beta.2, which the packaging script
     /// writes into Info.plist; the app's own version when it is missing.
     let version: String
     let systemVersion: String
