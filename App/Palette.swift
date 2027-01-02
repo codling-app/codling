@@ -145,13 +145,20 @@ struct NeonEdge<Edge: InsettableShape>: View {
             // The angle grows clockwise, so the band runs clockwise with
             // its orange head in front and its blue tail fading behind.
             let light = AngularGradient(gradient: NeonLight.band, center: .center, angle: .degrees(phase.turn * 360))
+            // The glow inside the edge is wider, fainter strokes of the same
+            // band. A blur would be drawn off screen at the size of the
+            // whole shape on every frame: around a banner as wide as a
+            // 12.9-inch iPad, that held the page to about 12 frames a
+            // second.
             ZStack {
-                shape.strokeBorder(light, lineWidth: lineWidth * 4)
-                    .blur(radius: lineWidth * 3)
-                    .opacity(0.7)
+                shape.strokeBorder(light, lineWidth: lineWidth * 5)
+                    .opacity(0.12)
+                shape.strokeBorder(light, lineWidth: lineWidth * 3)
+                    .opacity(0.2)
+                shape.strokeBorder(light, lineWidth: lineWidth * 1.8)
+                    .opacity(0.35)
                 shape.strokeBorder(light, lineWidth: lineWidth)
             }
-            .clipShape(shape)
             .opacity(phase.strength)
         }
         .allowsHitTesting(false)
