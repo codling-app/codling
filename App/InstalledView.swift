@@ -84,6 +84,58 @@ struct InstalledView: View {
         }
     }
 
+    /// Why updates are not in Upgrade All, so a list of updates is never
+    /// left without a way to make them: paid ones of a provider the user is
+    /// not signed in to, and ones that must be converted first.
+    private var leftOut: [LeftOutNote] {
+        let included = Set(upgradable.map { $0.0.package })
+        let left = updates.updates.filter { !included.contains($0.package) }
+        guard !left.isEmpty else { return [] }
+        var notes: [LeftOutNote] = []
+        let converted = left.filter { RootlessConversion.needsConversion($0.architecture, on: environment.architecture) }
+        if !converted.isEmpty {
+            let one = converted.count == 1
+            notes.append(LeftOutNote(text: "\(Self.names(converted)) must be converted first, so \(one ? "it is" : "they are") "
+                                         + "updated from \(one ? "its page" : "their pages").", provider: nil))
+        }
+        let paid = left.filter { package in !converted.contains { $0.package == package.package } }
+        // One note for each provider, in the order their updates come.
+        var providers: [String] = []
+        var byProvider: [String: [PackageSummary]] = [:]
+        var unknown: [PackageSummary] = []
+        for package in paid {
+            guard let provider = accounts.provider(forSource: package.source) else {
+                unknown.append(package)
+                continue
+            }
+            if byProvider[provider.name] == nil {
+                providers.append(provider.name)
+            }
+            byProvider[provider.name, default: []].append(package)
+        }
+        for name in providers {
+            let packages = byProvider[name] ?? []
+            let one = packages.count == 1
+            notes.append(LeftOutNote(text: "\(Self.names(packages)) \(one ? "is" : "are") paid. Sign in to \(name) to include "
+                                         + "\(one ? "it" : "them") in Upgrade All, or update \(one ? "it from its page" : "them from their pages").",
+                                     provider: name))
+        }
+        if !unknown.isEmpty {
+            let one = unknown.count == 1
+            notes.append(LeftOutNote(text: "\(Self.names(unknown)) \(one ? "is" : "are") paid; update "
+                                         + "\(one ? "it from its page" : "them from their pages").", provider: nil))
+        }
+        return notes
+    }
+
+    /// "A", "A and B", "A, B and C", in English whatever the device's
+    /// language, like the rest of Codling.
+    private static func names(_ packages: [PackageSummary]) -> String {
+        let names = packages.map(\.displayName)
+        guard let last = names.last else { return "" }
+        return names.count == 1 ? last : names.dropLast().joined(separator: ", ") + " and " + last
+    }
+
     /// Queues the updates; the queue bar then confirms them.
     private func upgradeAll() {
         for (package, purchase) in upgradable {
@@ -180,6 +232,19 @@ struct InstalledView: View {
                                       statusColor: .blue)
                 }
                 .buttonStyle(CardRowButtonStyle())
+            }
+            ForEach(leftOut, id: \.text) { note in
+                VStack(alignment: .leading, spacing: 6) {
+                    CardFooter(text: note.text)
+                    if let provider = note.provider {
+                        NavigationLink(destination: AccountsView()) {
+                            Text("Sign In to \(provider)")
+                                .font(.footnote.weight(.semibold))
+                        }
+                        .padding(.horizontal, 6)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             CardHeading(title: "Installed", symbol: "shippingbox")
                 .padding(.top, 6)
@@ -498,4 +563,11 @@ private struct UpdateRow: Identifiable {
     let info: SourceInfo
 
     var id: String { package.id }
+}
+
+/// A line under the updates saying why some are not in Upgrade All; with a
+/// provider, it also links to Accounts to sign in.
+private struct LeftOutNote {
+    let text: String
+    let provider: String?
 }
