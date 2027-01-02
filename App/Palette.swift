@@ -120,14 +120,13 @@ struct FramedPackageBanner: View {
             .background(Palette.surfaceTop, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .padding(2)
             .glassSurface(cornerRadius: 16, inset: true)
-            .overlay(NeonEdge(shape: RoundedRectangle(cornerRadius: 16, style: .continuous)))
             .accessibilityHidden(true)
     }
 }
 
 /// A band of rainbow light that runs around an edge, as on a neon sign,
 /// with a soft glow inside the edge. It runs on, or once from a moment and
-/// fades out. It stands still with Reduce Motion (and a single turn does
+/// fades out; Codling runs it once around GET and UPDATE when tapped. It stands still with Reduce Motion (and a single turn does
 /// not show), and stops drawing while off screen.
 struct NeonEdge<Edge: InsettableShape>: View {
     let shape: Edge
@@ -146,10 +145,11 @@ struct NeonEdge<Edge: InsettableShape>: View {
             // its orange head in front and its blue tail fading behind.
             let light = AngularGradient(gradient: NeonLight.band, center: .center, angle: .degrees(phase.turn * 360))
             // The glow inside the edge is wider, fainter strokes of the same
-            // band. A blur would be drawn off screen at the size of the
-            // whole shape on every frame: around a banner as wide as a
-            // 12.9-inch iPad, that held the page to about 12 frames a
-            // second.
+            // band: a blur would be drawn off screen at the size of the whole
+            // shape on every frame. The light runs only around small shapes,
+            // and only for a moment: running on around the package banner,
+            // which is as wide as the page on an iPad, it held the page to
+            // about 12 frames a second.
             ZStack {
                 shape.strokeBorder(light, lineWidth: lineWidth * 5)
                     .opacity(0.12)
